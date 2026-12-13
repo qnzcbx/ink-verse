@@ -1,0 +1,15 @@
+export const motifs = Object.freeze(
+  [
+    ['mountain', '山有清风'],
+    ['bamboo', '疏竹曳影'],
+    ['plum', '梅枝映雪'],
+    ['fish', '鱼游浅底'],
+    ['lotus-rain', '荷叶听雨'],
+    ['lotus-fish', '鱼戏莲叶'],
+    ['shrimp', '群虾戏水'],
+    ['horse', '骏马踏风'],
+    ['boat', '轻舟入梦'],
+  ].map(([id, name]) => Object.freeze({ id: id as import('./core/types').Motif, name })),
+);
+export { InkVerse } from './core/InkVerse';
+export type { Motif, Options, Settings, Theme, BambooOptions } from './core/types';

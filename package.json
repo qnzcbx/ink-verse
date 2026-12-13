@@ -1,0 +1,49 @@
+{
+  "name": "ink-verse",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/types/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/main.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./vue": {
+      "types": "./dist/types/vue/index.d.ts",
+      "import": "./dist/vue.js"
+    },
+    "./adapter": {
+      "types": "./dist/types/adapter.d.ts",
+      "import": "./dist/adapter.js"
+    }
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build && vue-tsc -p tsconfig.lib.json",
+    "test": "python scripts/verify.py"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "vue": "^3.5.0",
+    "vue-tsc": "^3.1.0"
+  },
+  "packageManager": "pnpm@10.11.0",
+  "private": true
+}

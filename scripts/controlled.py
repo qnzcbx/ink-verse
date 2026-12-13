@@ -1,0 +1,51 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+ b=p.chromium.launch()
+ t=b.new_page(viewport=dict(width=390,height=844),device_scale_factor=2)
+ t.goto('http://127.0.0.1:5188/scripts/harness.html')
+ assert t.evaluate("""async()=>{
+   const {ControlledVerse}=await import('/dist/adapter.js')
+   const container=document.querySelector('main')
+   let events=0,raf=0
+   const on=container.addEventListener.bind(container)
+   container.addEventListener=(...args)=>{events++;on(...args)}
+   const request=window.requestAnimationFrame
+   window.requestAnimationFrame=cb=>{raf++;return request(cb)}
+   const s=new ControlledVerse({container,motif:'boat',interactive:true})
+   s.resize(390,844,2);await s.ready
+   if(s.layers.base.width!==605)return false
+   s.resize(390,844,1)
+   const down=(x,y)=>s.pointer({phase:'down',x,y,dx:0,dy:0})
+   const sample=(y,h)=>s.layers.river.getContext('2d').getImageData(0,y,390,h).data
+   const changed=(a,b)=>a.some((v,i)=>v!==b[i])
+   s.frame(2200)
+   const hull=sample(550,85),water=sample(650,70)
+   if(!down(200,675))return false
+   s.frame(2500)
+   const withRing=sample(650,70), stillHull=sample(550,85)
+   if(!changed(water,withRing))return false
+   await s.setMotif('boat');s.frame(2500)
+   if(changed(stillHull,sample(550,85))||!changed(withRing,sample(650,70)))return false
+   await s.setMotif("boat");s.frame(2200)
+   if(!down(222,638))return false
+   s.frame(2500)
+   if(!changed(stillHull,sample(550,85)))return false
+   await s.setMotif('mountain')
+   if(!s.layers.mask||s.layers.base===s.layers.mask)return false
+   const rejected=await s.setMotif('invalid').catch(e=>e.name)
+   s.destroy()
+   return rejected==='NotSupportedError'&&!events&&!raf&&!container.children.length
+ }""")
+ t.reload()
+ t.route('**/Fish-*.js',lambda route:route.abort())
+ assert t.evaluate("""async()=>{
+   const {InkVerse}=await import('/dist/index.js')
+   const a=new InkVerse({container:document.querySelector('main'),motif:'fish'})
+   const error=await a.ready.catch(e=>e.name)
+   await a.setMotif('mountain')
+   const ok=error==='TypeError'&&!!a.layers.mask
+   a.destroy()
+   return ok
+ }""")
+ b.close()
+ print('PASS controlled, DPR, hull vs water, unsupported motif, failed chunk recovery')

@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>墨韵 A3 · 浏览器对照</title>
+<style>body{background:#ebe9e3;margin:2%;font:16px system-ui;color:#363c38}section{display:grid;grid-template-columns:1fr 1fr;gap:8px}img{max-width:100%;max-height:73vh;display:block;margin:auto}header{display:flex;gap:18px;align-items:center}select{padding:5px}h3{text-align:center;font-weight:400}</style>
+<header>墨韵 A3 · 3.2 秒<select id="size"><option>1440</option><option>1024</option><option>768</option><option>390</option><option>320</option></select><select id="theme"><option value="light">浅色</option><option value="dark">暗色</option></select></header>
+<section><h3>墨息 · Canvas2D 基线</h3><h3>墨韵 · 独立画层</h3></section>
+<script>function render(){document.querySelectorAll('img').forEach(i=>i.remove());for(let id of ['bamboo','plum','horse','lotus-rain','lotus-fish','shrimp','boat','mountain','fish'])for(let side of ['breath','verse']){const img=new Image();img.src=[id,theme.value,size.value,side].join('-')+'.png';document.querySelector('section').append(img)}}size.onchange=theme.onchange=render;render()</script>

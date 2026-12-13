@@ -1,0 +1,51 @@
+# 墨韵 · Ink Verse
+
+A3 本地预览，MIT。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出九个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
+
+| 意象 | 意象 | 意象 |
+|---|---|---|
+| mountain 山有清风 | bamboo 疏竹曳影 | plum 梅枝映雪 |
+| fish 鱼游浅底 | lotus-rain 荷叶听雨 | lotus-fish 鱼戏莲叶 |
+| shrimp 群虾戏水 | horse 骏马踏风 | boat 轻舟入梦 |
+
+[迁移与浏览器验收](notes/A3.md) · [上一阶段](notes/A1-A2.md)
+
+运行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm dev --port 5187 --strictPort`。
+[预览](http://127.0.0.1:5187/examples/vanilla/) · [Vue 示例](http://127.0.0.1:5187/examples/vue-consumer/)
+
+给容器设置明确宽高。预览页按 Esc 隐藏或恢复控件，也可点击画面恢复。透明模式透出示例页自己的底色。
+
+```ts
+import { InkVerse } from 'ink-verse'
+const scene = new InkVerse({ container: document.querySelector('main')!, motif:'boat', interactive:true })
+await scene.ready
+await scene.setMotif('mountain')
+scene.setTheme('dark')
+scene.configure({ interactive:false, background:'transparent' })
+scene.resize()
+scene.pause()
+scene.resume()
+// 宿主卸载时
+scene.destroy()
+```
+
+Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="dark" :interactive="true" />`。监听 ready 和 error。默认浅色纸底、动画开启、交互关闭、质量 auto。low/medium 最短绘制间隔 55 ms，auto/high 40 ms。系统减动优先。关闭动画展示完整静帧，暂停保留当前画面。前景内容放在背景容器外，宿主负责遮挡。Vue 示例可切换九景、主题、透明和交互。Enter 提交到本地回显，Esc 清空。
+
+ready 表示首次模块及可用尺寸下的首帧已准备，入场渐显另计。零尺寸时仅完成加载，非零时再绘制。每次 setMotif 的 Promise 独立，合法新请求或销毁会使未完成请求以 AbortError 拒绝。下载失败向调用方传递错误，可选择其他景物。销毁幂等，销毁后 setMotif 拒绝，其他操作不再绘制。动态 import 无法中断下载，同步绘画期间不会抢占执行。
+
+实验入口 `ink-verse/adapter` 导出 ControlledVerse。传相同构造参数，调用 resize(width,height,dpr)、frame(入场后毫秒数,是否减动)、pointer({phase,x,y,dx,dy})，坐标为容器 CSS 像素。按时间递增驱动。layers 提供只借用的 base/river、base/mask、rgba、base、base/wind、base/water 或 rgba/front（鱼荷先鱼后荷）；换景、换色、尺寸变化后重新取引用。受控实例仍挂载到指定容器，可用独立容器承载，禁止重复合成。无内部 RAF 或事件绑定，宿主负责时间与可见性。
+
+## 复验
+
+Python 需 Playwright Chromium 和 Pillow。构建并保持 5187 开发服务运行，并另开终端以 `python -m http.server 5188 --bind 127.0.0.1` 直接服务构建产物，在项目根依次运行：
+
+```sh
+pnpm test
+python scripts/controlled.py
+python scripts/a3.py
+python scripts/perf.py
+node scripts/baseline.mjs
+python scripts/compare.py
+```
+
+最后两项需要同级墨息为指定干净基线。基准构建仅写本项目 test-results/reference。打开 [对照查看器](test-results/compare/index.html) 切换宽度与主题。测试输出为本地材料，不随库发布。

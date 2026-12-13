@@ -1,0 +1,7 @@
+node_modules/
+dist/
+notes/
+tasks/
+/AGENTS.md
+test-results/
+tasks/assets/

@@ -1,0 +1,24 @@
+body{margin:0;background:#e2e8e1;color:#354239;font:15px STSong,SimSun,serif;--accent:#a1422e}
+body.night{background:#263333;color:#d3d6c9;--accent:#e89b72}
+main{position:fixed;inset:0}
+header,nav,aside{position:fixed;display:flex;align-items:center;gap:clamp(12px,2vw,36px);top:32px;height:42px}
+header{left:4%;gap:14px}
+strong{white-space:nowrap;line-height:1.15;font-size:14px;border:1px solid;padding:5px 3px;color:var(--accent);writing-mode:vertical-rl;font-weight:500;letter-spacing:2px}
+small{font:11px Georgia;letter-spacing:.22em}
+nav{left:50%;transform:translateX(-50%);white-space:nowrap}
+aside{right:4%;font-size:13px;gap:16px}
+button{font:inherit;letter-spacing:.1em;cursor:pointer;color:inherit;border:none;background:none;padding:10px 0;opacity:.75}
+button:hover,button[aria-pressed=true]{opacity:1;color:var(--accent)}
+nav button[aria-pressed=true]{box-shadow:0 1px}
+aside button[aria-pressed=true]::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;vertical-align:middle;margin-right:5px}
+output{position:fixed;bottom:4%;left:4%}
+.quiet :is(header,nav,aside){display:none}
+@media(max-width:960px){header,aside{top:14px}nav{top:72px;gap:25px}small{display:none}}
+@media(max-height:510px){nav{top:8px}aside{top:auto;bottom:5px;background:Canvas;color:CanvasText;padding-inline:12px}}
+
+nav{top:90px;gap:clamp(10px,2vw,32px)}
+@media(max-width:800px){
+ nav{top:70px;display:grid;grid-template-columns:repeat(3,1fr);gap:0 7vw;height:auto;font-size:14px}
+ aside{gap:10px}
+}
+@media(max-height:510px){nav{top:6px;gap:0 4vw}}
