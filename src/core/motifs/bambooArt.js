@@ -319,7 +319,7 @@ export const crop = { width: 760, height: 785, top: 95 };
 const cache = new Map();
 
 export async function bambooArt(mode, dark, k, signal) {
-  // 首页沿用 V3 笔刷的最低采样率。近观分档，避免拖动窗口时反复生成笔触。
+  // 首页沿用 最低采样率 的笔刷。近观分档，避免拖动窗口时反复生成笔触。
   const key = [mode, dark, k].join('/');
   if (cache.has(key)) return cache.get(key);
 

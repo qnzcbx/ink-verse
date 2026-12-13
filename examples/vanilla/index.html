@@ -1,8 +1,29 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>墨韵 · Ink Verse</title><link rel="stylesheet" href="./style.css"></head>
-<body><main></main>
-<header><strong>墨韵</strong><small>INK VERSE</small></header>
-<nav aria-label="景物"></nav>
-<aside><button id="night" aria-pressed="false">夜色</button><button id="motion" aria-pressed="true">动态</button><button id="touch" aria-pressed="false">交互</button><button id="glass" aria-pressed="false">透明</button><button id="hide" title="按 Esc 或轻点画面恢复">隐去</button></aside>
-<output role="status"></output><script type="module" src="./main.ts"></script></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>墨韵 · Ink Verse</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main></main>
+    <header class="brand" aria-label="墨韵 · Ink Verse">
+      <div class="seal">墨</div>
+      <div>
+        <div class="brand-chinese">墨 韵</div>
+        <div class="brand-en">INK VERSE</div>
+      </div>
+    </header>
+    <nav aria-label="景物"></nav>
+    <aside>
+      <button id="night" aria-pressed="false">夜色</button
+      ><button id="motion" aria-pressed="true">动态</button
+      ><button id="touch" aria-pressed="false">交互</button
+      ><button id="glass" aria-pressed="false">透明</button
+      ><button id="hide" title="按 Esc 或轻点画面恢复">隐去</button>
+    </aside>
+    <output role="status"></output>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

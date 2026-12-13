@@ -30,7 +30,7 @@ function angle(leaf: BambooLeaf, gust: ReturnType<typeof wind>, scale: number) {
   return limit * strength * envelope * Math.sin(t * 5.3 + phase * 0.27 + gust.index * 1.63);
 }
 
-// 沿用 V3 的画稿取景。近观只给容器内可见区域分配像素。
+// 沿用 画稿取景。近观只给容器内可见区域分配像素。
 function layout(w: number, h: number, view: View) {
   const mobile = w <= 700;
   if (view === 'home') {

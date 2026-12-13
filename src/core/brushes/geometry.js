@@ -14,7 +14,7 @@ const polar = (a, r = 1) => [Math.cos(a) * r, Math.sin(a) * r];
 const deg = (a) => (a * PI) / 180;
 const cubic = (a, b, c, d, t) =>
   mix(mix(mix(a, b, t), mix(b, c, t), t), mix(mix(b, c, t), mix(c, d, t), t), t);
-// 沿用墨竹 V3 的确定性墨粒和噪声场。每个部件各自取种，编辑一瓣不会改变邻枝。
+// 沿用墨竹 的确定性墨粒和噪声场。每个部件各自取种，编辑一瓣不会改变邻枝。
 function hash(x, y, z) {
   let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1446648777)) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);

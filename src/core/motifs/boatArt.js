@@ -22,7 +22,7 @@ export function createBoatArt(canvas, river, dark) {
   const polar = (a, r = 1) => [Math.cos(a) * r, Math.sin(a) * r];
   const cubic = (a, b, c, d, t) =>
     mix(mix(mix(a, b, t), mix(b, c, t), t), mix(mix(b, c, t), mix(c, d, t), t), t);
-  // 墨竹 V3 的确定性噪声场，各岸与舟船分别取种。
+  // 墨竹 的确定性噪声场，各岸与舟船分别取种。
   function hash(x, y, z) {
     let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1446648777)) | 0;
     n = Math.imul(n ^ (n >>> 13), 1274126177);

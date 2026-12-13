@@ -1,4 +1,4 @@
-// 骏马踏风。画稿、毛束和关节控制点来自独立研究稿 V1，运行时不依赖研究目录。
+// 骏马踏风。画稿、毛束和关节控制点来自独立研究稿 ，运行时不依赖研究目录。
 import { add, sub, mul, unit, mix, normal, clamp, smooth, cubic, randomFor } from '../brushes/geometry.js';
 
 const lengthOf = ([x, y]) => Math.hypot(x, y);
