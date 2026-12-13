@@ -35,6 +35,30 @@ ready 表示首次模块及可用尺寸下的首帧已准备，入场渐显另�
 
 实验入口 `ink-verse/adapter` 导出 ControlledVerse。传相同构造参数，调用 resize(width,height,dpr)、frame(入场后毫秒数,是否减动)、pointer({phase,x,y,dx,dy})，坐标为容器 CSS 像素。按时间递增驱动。layers 提供只借用的 base/river、base/mask、rgba、base、base/wind、base/water 或 rgba/front（鱼荷先鱼后荷）；换景、换色、尺寸变化后重新取引用。受控实例仍挂载到指定容器，可用独立容器承载，禁止重复合成。无内部 RAF 或事件绑定，宿主负责时间与可见性。
 
+## Vercel 静态 Demo
+
+在 Vercel 导入仓库，将 Root Directory 指向包含 `vercel.json` 的 ink-verse 目录。仓库根目录就是本项目时保留默认值。使用仓库中的 pnpm 锁文件，清除项目面板里冲突的构建与输出覆盖项。
+
+| 配置 | 值 |
+|---|---|
+| Framework Preset | Vite |
+| Build Command | `pnpm build:demo` |
+| Output Directory | `dist-demo` |
+
+`vite.demo.config.ts` 构建三个独立 HTML 入口。访问 `/` 自动跳转至 `/examples/vanilla/`，Vue 首页可直接访问 `/examples/vue-consumer/`。保持文件系统路由，无需 SPA 全路径重写。构建产物由部署平台生成，无需提交。
+
+本地静态预览可在项目根目录运行以下命令。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:demo
+python -m http.server 5190 --bind 127.0.0.1 --directory dist-demo
+```
+
+打开 [首页](http://127.0.0.1:5190/) 或 [Vue 示例](http://127.0.0.1:5190/examples/vue-consumer/)。安装 Python Playwright 和 Chromium 后，可运行 `python scripts/demo.py`。脚本会用临时端口单独托管 `dist-demo`，检查跳转、九景、主题、交互与资源请求。
+
+组件库仍用 `pnpm build` 和 `vite.config.ts`，入口与类型声明输出到 `dist`。两个构建可独立执行。
+
 ## 复验
 
 Python 需 Playwright Chromium 和 Pillow。构建并保持 5187 开发服务运行，并另开终端以 `python -m http.server 5188 --bind 127.0.0.1` 直接服务构建产物，在项目根依次运行：

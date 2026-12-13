@@ -35,6 +35,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build && vue-tsc -p tsconfig.lib.json",
+    "build:demo": "vite build --config vite.demo.config.ts",
     "test": "python scripts/verify.py"
   },
   "devDependencies": {
