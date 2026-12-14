@@ -1,6 +1,6 @@
 # 墨韵 · Ink Verse
 
-A3 本地预览，MIT。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出九个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
+MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出九个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
 
 | 意象 | 意象 | 意象 |
 |---|---|---|
@@ -8,10 +8,17 @@ A3 本地预览，MIT。独立 Canvas2D 场景库，Vue 3 可选。只读 `motif
 | fish 鱼游浅底 | lotus-rain 荷叶听雨 | lotus-fish 鱼戏莲叶 |
 | shrimp 群虾戏水 | horse 骏马踏风 | boat 轻舟入梦 |
 
-[迁移与浏览器验收](notes/A3.md) · [上一阶段](notes/A1-A2.md)
+## 安装
 
-运行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm dev --port 5187 --strictPort`。
-[预览](http://127.0.0.1:5187/examples/vanilla/) · [Vue 示例](http://127.0.0.1:5187/examples/vue-consumer/)
+```sh
+npm install ink-verse
+# 或
+pnpm add ink-verse
+```
+
+使用 ESM 和支持动态导入的构建工具。原生入口和受控入口无需 Vue。使用 `ink-verse/vue` 时请在宿主项目中安装 Vue 3.5 或更高的 3.x 版本。
+
+## 使用
 
 给容器设置明确宽高。预览页按 Esc 隐藏或恢复控件，也可点击画面恢复。透明模式透出示例页自己的底色。
 
@@ -34,6 +41,10 @@ Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="
 ready 表示首次模块及可用尺寸下的首帧已准备，入场渐显另计。零尺寸时仅完成加载，非零时再绘制。每次 setMotif 的 Promise 独立，合法新请求或销毁会使未完成请求以 AbortError 拒绝。下载失败向调用方传递错误，可选择其他景物。销毁幂等，销毁后 setMotif 拒绝，其他操作不再绘制。动态 import 无法中断下载，同步绘画期间不会抢占执行。
 
 实验入口 `ink-verse/adapter` 导出 ControlledVerse。传相同构造参数，调用 resize(width,height,dpr)、frame(入场后毫秒数,是否减动)、pointer({phase,x,y,dx,dy})，坐标为容器 CSS 像素。按时间递增驱动。layers 提供只借用的 base/river、base/mask、rgba、base、base/wind、base/water 或 rgba/front（鱼荷先鱼后荷）；换景、换色、尺寸变化后重新取引用。受控实例仍挂载到指定容器，可用独立容器承载，禁止重复合成。无内部 RAF 或事件绑定，宿主负责时间与可见性。
+
+## 本地开发
+
+运行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm dev --port 5187 --strictPort`，访问 [画廊](http://127.0.0.1:5187/examples/vanilla/) 或 [Vue 示例](http://127.0.0.1:5187/examples/vue-consumer/)。
 
 ## Vercel 静态 Demo
 
@@ -72,4 +83,4 @@ node scripts/baseline.mjs
 python scripts/compare.py
 ```
 
-最后两项需要同级墨息为指定干净基线。基准构建仅写本项目 test-results/reference。打开 [对照查看器](test-results/compare/index.html) 切换宽度与主题。测试输出为本地材料，不随库发布。
+最后两项需要同级墨息为指定干净基线。基准构建仅写本项目 test-results/reference。打开 `test-results/compare/index.html` 切换宽度与主题。测试输出为本地材料，不随库发布。

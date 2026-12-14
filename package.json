@@ -1,10 +1,32 @@
 {
   "name": "ink-verse",
   "version": "0.1.0",
+  "description": "Interactive Chinese ink wash scenes for Canvas 2D with optional Vue 3 integration.",
+  "author": "qnzcbx",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qnzcbx/ink-verse.git"
+  },
+  "homepage": "https://github.com/qnzcbx/ink-verse#readme",
+  "bugs": {
+    "url": "https://github.com/qnzcbx/ink-verse/issues"
+  },
+  "keywords": [
+    "canvas",
+    "ink-wash",
+    "animation",
+    "typescript",
+    "vue3"
+  ],
   "license": "MIT",
   "type": "module",
   "files": [
-    "dist"
+    "dist/*.js",
+    "dist/types/*.d.ts",
+    "dist/types/vue/index.d.ts",
+    "dist/types/core/InkVerse.d.ts",
+    "dist/types/core/types.d.ts",
+    "dist/types/core/runtime/Stage.d.ts"
   ],
   "types": "./dist/types/main.d.ts",
   "exports": {
@@ -45,6 +67,5 @@
     "vue": "^3.5.0",
     "vue-tsc": "^3.1.0"
   },
-  "packageManager": "pnpm@10.11.0",
-  "private": true
+  "packageManager": "pnpm@10.11.0"
 }
