@@ -1,6 +1,23 @@
 import type { Options, Settings, Contact, Factory, Scene, Motif, Theme } from '../types';
 import { motifOpacity } from '../math';
 
+// Only start these requests when fish is selected. Avoid a second waterfall
+// for the shared chunks, and keep no scene, canvas or input state here.
+let fishModule: Promise<typeof import('../motifs/Fish')> | undefined;
+function loadFish() {
+  return (fishModule ??= Promise.all([
+    import('../motifs/Fish'),
+    import('../motifs/swimmers'),
+    import('../brushes/waterInk'),
+    import('../brushes/geometry.js'),
+    import('./surface'),
+    import('../layout/sceneLayout'),
+  ]).then(([fish]) => fish, (error) => {
+    fishModule = undefined;
+    throw error;
+  }));
+}
+
 const loaders = {
   bamboo: () => import('../motifs/Bamboo'),
   plum: () => import('../motifs/Plum'),
@@ -12,7 +29,7 @@ const loaders = {
   rain: () => import('../motifs/Rain'),
   boat: () => import('../motifs/Boat'),
   mountain: () => import('../motifs/Mountain'),
-  fish: () => import('../motifs/Fish'),
+  fish: loadFish,
 };
 const hosts = new WeakMap<HTMLElement, { users: number; position: string; changed: boolean }>();
 function acquire(host: HTMLElement) {

@@ -45,7 +45,7 @@ function reveal(canvas: HTMLCanvasElement, { wash, origin }: Blossom, progress: 
   const c = canvas.getContext('2d')!;
   const r = canvas.width / 2;
   c.clearRect(0, 0, r * 2, r * 2);
-  c.drawImage(wash, 0, 0);
+  c.drawImage(wash, 0, 0, canvas.width, canvas.height);
   if (progress === 1) return;
   // 从浅到浓，宽湿边先润开，再让整瓣的底色显出来。
   const x = r * (1 + origin[0]),
@@ -82,7 +82,8 @@ export class PlumScene {
     root.append(this.canvas);
   }
 
-  configure(now: number) {
+  // Stage mutates the existing view. Keep the same art, Blossom keys and animation clock.
+  resize() {
     const { W, H } = this.env;
     const rect = (this.rect = layout(W, H));
     Object.assign(this.canvas.style, {
@@ -90,6 +91,11 @@ export class PlumScene {
       width: rect.w + 'px',
       height: rect.h + 'px',
     });
+    if (this.art) this.draw(this.art);
+  }
+
+  configure() {
+    this.resize();
     this.ready = acquire(String(this.env.dark), this.env.signal).then((art) => {
       if (art && !this.env.signal.aborted) this.draw(art);
     });
@@ -107,9 +113,17 @@ export class PlumScene {
     this.canvas.dataset.ready = 'true';
   }
 
-  private position({ x, y, radius }: Blossom, canvas: HTMLCanvasElement) {
+  private position(flower: Blossom, canvas: HTMLCanvasElement) {
+    const { x, y, radius } = flower;
     const rect = this.rect!;
     const scale = rect.w / crop.width;
+    // Keep the original wash resolution as a floor, including on small screens.
+    const size = Math.max(flower.wash.width, Math.ceil(2 * radius * scale * this.env.dpr));
+    if (canvas.width !== size) {
+      canvas.width = canvas.height = size;
+      const tint = this.tints.get(flower);
+      if (tint?.progress) reveal(canvas, flower, tint.progress);
+    }
     canvas.style.left = rect.x + (x - radius) * scale + 'px';
     canvas.style.top = rect.y + (y - crop.top - radius) * scale + 'px';
     canvas.style.width = canvas.style.height = 2 * radius * scale + 'px';
@@ -207,9 +221,10 @@ const acquire = shared(async (key, signal) => {
 });
 export const create: Factory = (root, v) => {
   const p = new PlumScene(v, root);
-  p.configure(0);
+  p.configure();
   return {
     ready: p.ready,
+    resize: () => p.resize(),
     ownReveal: true,
     layers: { base: p.canvas },
     frame(ms, still) {

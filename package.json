@@ -1,6 +1,6 @@
 {
   "name": "ink-verse",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Interactive Chinese ink wash scenes for Canvas 2D with optional Vue 3 integration.",
   "author": "qnzcbx",
   "repository": {
