@@ -9,7 +9,7 @@ results={}
 errors=[]
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--disable-accelerated-2d-canvas'])
- for id in ['boat','mountain','fish','pine-crane']:
+ for id in ['boat','mountain','fish','pine-crane','forest-deer']:
   t=b.new_page(viewport=dict(width=390,height=844),has_touch=True)
   t.on('pageerror',lambda e:errors.append(str(e)))
   t.goto(url.replace('5187','5188')+'scripts/harness.html')
@@ -27,9 +27,9 @@ with sync_playwright() as p:
   }""",id)
   print(id,data,flush=True)
   results[id]=data
-  assert data['attached']==(2 if id in ('boat','pine-crane') else 1)
+  assert data['attached']==(2 if id in ('boat','pine-crane','forest-deer') else 1)
   chunk=id.title().replace('-','')+'-'
-  assert all(not any(x in name for x in ['Boat-','Mountain-','Fish-','PineCrane-'] if x!=chunk) for name in data['modules'])
+  assert all(not any(x in name for x in ['Boat-','Mountain-','Fish-','PineCrane-','ForestDeer-'] if x!=chunk) for name in data['modules'])
   t.wait_for_timeout(1050)
   t.evaluate("""()=>{
     window.pix=()=>host.querySelector('canvas:last-of-type').toDataURL()
@@ -43,6 +43,7 @@ with sync_playwright() as p:
   point=t.evaluate("""id=>{
     if(id==='boat')return [222,638]
     if(id==='pine-crane')return [340,780]
+    if(id==='forest-deer')return [160,585]
     const c=a.layers.mask||a.layers.rgba, d=c.getContext('2d').getImageData(0,0,390,844).data
     for(let y=410;y<800;y+=3)for(let x=65;x<325;x+=3){
       if(d[(y*390+x)*4+3]>60 && (id!=='fish'|| a.scene.pointer({phase:'move',x,y,dx:0,dy:0},-5000)))return [x,y]

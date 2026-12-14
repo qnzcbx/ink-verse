@@ -53,6 +53,21 @@ with sync_playwright() as p:
    s.frame(3450)
    if(!changed(wing,sky(157,475)))return false
    if(ash!==s.layers.base.toDataURL())return false
+   s.resize(1672,940)
+   await s.setMotif('forest-deer')
+   s.frame(1850)
+   const head=sky(318,420), fog=sky(1250,210)
+   await s.setMotif('forest-deer')
+   s.frame(1000)
+   const bank=s.layers.base.toDataURL()
+   if(down(810,425)||!down(339,460))return false
+   s.frame(1850)
+   if(!changed(head,sky(318,420))||changed(fog,sky(1250,210)))return false
+   if(!down(460,240))return false
+   s.frame(2240)
+   if(bank!==s.layers.base.toDataURL())return false
+   s.frame(2300,true)
+   if(down(339,460))return false
    s.resize(390,844)
    await s.setMotif('mountain')
    if(!s.layers.mask||s.layers.base===s.layers.mask)return false
@@ -72,4 +87,4 @@ with sync_playwright() as p:
    return ok
  }""")
  b.close()
- print('PASS controlled, DPR, hull vs water, crane and mist, unsupported motif, failed chunk recovery')
+ print('PASS controlled, DPR, hull vs water, crane and mist, deer and pine, unsupported motif, failed chunk recovery')

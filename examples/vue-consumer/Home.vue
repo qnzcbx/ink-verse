@@ -40,7 +40,7 @@ function submit() {
       :background="transparent ? 'transparent' : 'paper'"
     />
     <main>
-      <nav :class="{ veil: motif === 'pine-crane' }">
+      <nav :class="{ veil: motif === 'pine-crane' || motif === 'forest-deer' }">
         <select v-model="motif" aria-label="意象">
           <option v-for="m in motifs" :key="m.id" :value="m.id">{{ m.name }}</option>
         </select>
@@ -48,7 +48,7 @@ function submit() {
         <button :aria-pressed="transparent" @click="transparent = !transparent">透明</button>
         <button :aria-pressed="dark" @click="dark = !dark">{{ dark ? '日间' : '夜色' }}</button>
       </nav>
-      <section :class="{ pine: motif === 'pine-crane' }">
+      <section :class="{ pine: motif === 'pine-crane' || motif === 'forest-deer', deer: motif === 'forest-deer' }">
         <h1>{{ greeting }}</h1>
         <form @submit.prevent="submit">
           <input
@@ -238,6 +238,20 @@ nav.veil {
   h1 {
     font-size: 18px;
     margin-bottom: 8px;
+  }
+}
+/* 鹿头最远伸至约 42% 视口高度对应的横向位置。宽屏仍让表单居中。 */
+@media (orientation: landscape) {
+  section.deer {
+    --panel: min(660px, 56%, 94% - 44dvh);
+    left: max(50%, 44dvh + var(--panel) / 2);
+    width: var(--panel);
+  }
+}
+@media (orientation: portrait) {
+  section.deer {
+    left: 50%;
+    top: min(36%, 44% - 60px);
   }
 }
 </style>

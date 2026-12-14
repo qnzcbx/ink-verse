@@ -101,7 +101,7 @@ output {
 .quiet :is(header, nav) {
   display: none;
 }
-body:has([data-motif="pine-crane"]) :is(nav, header) {
+body:has([data-motif="pine-crane"], [data-motif="forest-deer"]) :is(nav, header) {
   background: color-mix(in srgb, var(--paper) 93%, transparent);
   box-shadow: 0 0 12px 6px var(--paper);
   border-radius: 5px;

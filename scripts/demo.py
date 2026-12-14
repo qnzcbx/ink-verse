@@ -6,7 +6,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1] / 'dist-demo'
-motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane plum'.split()
+motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane forest-deer plum'.split()
 errors = []
 loaded = set()
 
@@ -48,7 +48,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
             page.wait_for_url(base + path)
             page.wait_for_load_state('networkidle')
             assert page.locator('option').count() == len(motifs)
-            for key, label in [('lotus-rain', '菡萏微雨'), ('bamboo', '疏竹曳影'), ('pine-crane', '松鹤栖云')]:
+            for key, label in [('lotus-rain', '菡萏微雨'), ('bamboo', '疏竹曳影'), ('pine-crane', '松鹤栖云'), ('forest-deer', '鹿隐幽林')]:
                 expect(page.locator(f'option[value="{key}"]')).to_have_text(label)
             for name in motifs:
                 page.get_by_role('combobox', name='意象').select_option(name)

@@ -104,7 +104,7 @@ with sync_playwright() as p:
    return await acquire('day',new AbortController().signal)==='fresh'&&calls.length===2
  }""")
  t.set_viewport_size(dict(width=1440,height=900))
- assert t.locator('nav option').count()==10
+ assert t.locator('nav option').count()==11
  t.locator('#motion').click()
  t.locator('select').select_option('bamboo')
  t.wait_for_selector('[data-ready=true]')
@@ -179,15 +179,22 @@ with sync_playwright() as p:
  if t.locator('nav button').nth(1).get_attribute('aria-pressed')=='true':
   t.locator('nav button').nth(1).click()
  t.emulate_media(reduced_motion='reduce')
- t.locator('select').select_option('pine-crane')
- t.wait_for_selector('[data-motif=pine-crane] canvas')
- for w,h in [(1440,900),(1024,768),(768,1024),(531,816),(390,844),(320,568),(844,390)]:
-  t.set_viewport_size(dict(width=w,height=h))
-  t.wait_for_function("document.querySelector('canvas').width===innerWidth")
-  for mode in ['light','dark']:
-   night=t.locator('nav button').last
-   if (night.get_attribute('aria-pressed')=='true')!=(mode=='dark'):night.click()
-   t.screenshot(path=out/f'pine-vue-{w}-{mode}.png')
+ for motif,prefix in [('pine-crane','pine'),('forest-deer','deer')]:
+  t.locator('select').select_option(motif)
+  t.wait_for_selector(f'[data-motif={motif}] canvas')
+  for w,h in [(1440,900),(1280,800),(1024,768),(960,600),(820,820),(768,1024),(531,816),(390,844),(320,568),(844,390)]:
+   t.set_viewport_size(dict(width=w,height=h))
+   t.wait_for_function("document.querySelector('canvas').width===innerWidth")
+   for mode in ['light','dark']:
+    night=t.locator('nav button').last
+    if (night.get_attribute('aria-pressed')=='true')!=(mode=='dark'):night.click()
+    if motif=='forest-deer':
+     assert t.evaluate("""()=>{
+       const box=document.querySelector('form').getBoundingClientRect()
+       const s=Math.min(innerWidth/530,innerHeight/940)
+       return innerWidth>innerHeight ? box.left>390*s : box.bottom<innerHeight*.44
+     }"""),(w,h,mode)
+    t.screenshot(path=out/f'{prefix}-vue-{w}-{mode}.png')
  assert not errors,errors
  print('Vue and gallery pass',b.version)
  b.close()

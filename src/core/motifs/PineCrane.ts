@@ -1,7 +1,8 @@
 import { surface } from '../runtime/surface';
 import { noise, smooth } from '../brushes/geometry.js';
 import type { Factory } from '../types';
-import { cloud, glance, paintPineCrane, plumage, flyingCrane } from './pineCraneArt';
+import { cloud } from '../brushes/pineInk';
+import { glance, paintPineCrane, plumage, flyingCrane } from './pineCraneArt';
 
 export const create: Factory = (root, view) => {
   const { W, H, dark } = view;
