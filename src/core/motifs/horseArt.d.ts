@@ -4,7 +4,33 @@ export type HorseArt = {
   canvas: HTMLCanvasElement;
   locks: { points: number[][]; opacity: number; tail: boolean }[];
 };
-type Grass = { matrix: DOMMatrix; pts: number[][]; alpha: number };
+type GrassFloret = {
+  u: number;
+  length: number;
+  side: number;
+  spread: number;
+  width: number;
+  alpha: number;
+};
+type Grass =
+  | {
+      kind: 'blade';
+      matrix: DOMMatrix;
+      pts: number[][];
+      alpha: number;
+      shade: number;
+      phase: number;
+      sway: number;
+    }
+  | {
+      kind: 'plume';
+      matrix: DOMMatrix;
+      ctrl: number[][];
+      alpha: number;
+      phase: number;
+      sway: number;
+      florets: GrassFloret[];
+    };
 export function paintHorse(dark: boolean, signal: AbortSignal): Promise<HorseArt | undefined>;
 export function paintLandscape(
   c: CanvasRenderingContext2D,

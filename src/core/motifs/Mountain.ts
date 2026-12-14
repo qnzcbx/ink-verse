@@ -1,9 +1,55 @@
-import type { Factory } from '../types'
-import { surface } from '../runtime/surface'
-import { clamp, smooth } from '../math';
-import { stacked } from '../layout/sceneLayout';
+import type { Factory } from '../types';
+import { surface } from '../runtime/surface';
+import { clamp, lerp, smooth } from '../math';
 import { paintMountain } from './mountainBrush.js';
 import { inkHitMap } from '../brushes/inkHit';
+
+export interface MountainFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scaleX: number;
+  scaleY: number;
+  visibleWidth: number;
+}
+
+const DESKTOP_ASPECT = 4 / 3;
+const PORTRAIT_ASPECT = 0.45;
+const MIN_VISIBLE_ART_WIDTH = 580;
+
+export function mountainFrame(W: number, H: number, artW: number, artH: number): MountainFrame {
+  const aspect = W / Math.max(1, H);
+  let scaleY: number;
+  let scaleX: number;
+
+  if (aspect >= DESKTOP_ASPECT) {
+    // 桌面横屏保留原有构图与比例；极矮横屏适度收敛横向舒展，避免山体被压扁。
+    scaleY = Math.min(H / artH, W / 1170);
+    const shortLandscape = smooth(clamp((600 - H) / 180, 0, 1));
+    const maxStretch = lerp(1.23, 1.08, shortLandscape);
+    scaleX = Math.min(W / 1672, scaleY * maxStretch);
+  } else {
+    // 平板竖屏与手机端：分离显示比例、可见范围与左下锚点。
+    // 随容器纵横比平滑过渡，优先保持山峰高耸感，让右侧远山自然超出画布裁切。
+    const t = smooth(clamp((DESKTOP_ASPECT - aspect) / (DESKTOP_ASPECT - PORTRAIT_ASPECT), 0, 1));
+    const heightRatio = lerp(1, 0.65, t);
+    const desktopEdgeRatio = (DESKTOP_ASPECT * artH) / 1672;
+    const aspectRatio = lerp(desktopEdgeRatio, 0.94, t);
+    scaleY = (H * heightRatio) / artH;
+    scaleX = scaleY * aspectRatio;
+    if (W / scaleX < MIN_VISIBLE_ART_WIDTH) {
+      scaleX = W / MIN_VISIBLE_ART_WIDTH;
+      scaleY = scaleX / aspectRatio;
+    }
+  }
+
+  const width = artW * scaleX;
+  const height = artH * scaleY;
+  const x = 0;
+  const y = H - height;
+  return { x, y, width, height, scaleX, scaleY, visibleWidth: Math.min(artW, W / scaleX) };
+}
 
 function mountainArt() {
   const image = paintMountain();
@@ -16,29 +62,32 @@ type Mist = { el: HTMLDivElement; x: number; y: number; born: number; drift: num
 class MountainScene {
   private readonly art = master ??= mountainArt();
   private readonly mist: Mist[] = [];
-  private readonly scaleX: number;
-  private readonly scaleY: number;
-  private readonly y: number;
+  private readonly placement: MountainFrame;
 
   constructor(private env: import("../types").View, motifCtx: CanvasRenderingContext2D, private root: HTMLElement) {
     const { W, H } = env;
     const { image } = this.art;
-    // 画稿左下锚定。小屏把山头沉到试写入口下方，横屏适度舒展山脊。
-    const compact = stacked(W, H);
-    this.scaleY = compact
-      ? Math.min(H * .46 / image.height, W / 800)
-      : Math.min(H / image.height, W / 1170);
-    this.scaleX = compact
-      ? Math.min(W / 705, this.scaleY * 1.85)
-      : Math.min(W / 1672, this.scaleY * 1.23);
-    const width = image.width * this.scaleX, height = image.height * this.scaleY;
-    this.y = H - height;
-    motifCtx.drawImage(image, 0, this.y, width, height);
+    this.placement = mountainFrame(W, H, image.width, image.height);
+    const { x, y, width, height } = this.placement;
+    motifCtx.drawImage(image, x, y, width, height);
   }
 
   hit(x: number, y: number, dx: number, now: number) {
-    const s = Math.min(this.scaleX, this.scaleY);
-    if (!this.art.hit(x / this.scaleX, (y - this.y) / this.scaleY, 10 / s)) return false;
+    if (x < 0 || y < 0 || x > this.env.W || y > this.env.H) return false;
+    const { x: ox, y: oy, scaleX, scaleY } = this.placement;
+    const s = Math.min(scaleX, scaleY);
+    const artX = (x - ox) / scaleX;
+    const artY = (y - oy) / scaleY;
+    const radiusArt = 10 / s;
+    if (
+      artX + radiusArt < 0 ||
+      artX - radiusArt > this.art.image.width ||
+      artY + radiusArt < 0 ||
+      artY - radiusArt > this.art.image.height
+    ) {
+      return false;
+    }
+    if (!this.art.hit(artX, artY, radiusArt)) return false;
     const radius = clamp(150 * s, 62, 148);
     const last = this.mist.at(-1);
     if (last && now - last.born < 120) return true;

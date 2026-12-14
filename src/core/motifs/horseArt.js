@@ -367,7 +367,7 @@ function brushes(c, dark, grasses) {
   function plain(w, h, stack, x, y, s) {
     rand = randomFor('steppe');
 
-    const base = stack ? h * 0.878 : Math.min(h * 0.84, y + s * 759);
+    const base = stack ? Math.min(h * 0.915, y + s * 752) : Math.min(h * 0.84, y + s * 759);
     const horizon = stack ? w * 0.56 : w * 0.46;
     const size = stack ? Math.min(w / 705, h / 950) : Math.min(w / 1659, h / 900);
     c.save();
@@ -476,69 +476,80 @@ function brushes(c, dark, grasses) {
       }
     }
   }
-  function grass(x, y, s, a, tall) {
+  function grass(x, y, s, a, tall, plumeScale = 1) {
     const fieldRand = rand;
     rand = randomFor('grass' + s);
     c.save();
     c.translate(x, y);
     c.scale(s, s);
+    const matrix = c.getTransform();
+    const phaseBase = matrix.e * 0.0065 + x * 0.004;
     const ink = dark ? p.white : p.deep,
       gray = dark ? p.mist : p.middle;
     haze(35, 0, 190, 22, 0.053, gray, 0.24 * a);
     for (let k = 0; k < (s > 0.5 ? 34 : 15); k++) {
-      const x = range(-81, 119),
-        y = range(-9, 11);
+      const gx = range(-81, 119),
+        gy = range(-9, 11);
 
       const tallBlade = k % 4 === 0;
       const len = tallBlade ? range(72, 169) : range(21, 108),
         h = tallBlade ? range(58, 116) : range(12, 70);
       const v = range(0.08, 0.39);
       const pts = [
-        [x, y, range(0.6, 4)],
-        [x + len * v, y - h * 0.6, tallBlade ? range(2, 7.1) : range(1, 4.8)],
-        [x + len * 0.72, y - h * 0.87, range(0.4, 3.3)],
-        [x + len, y - h * range(0.54, 1.28), 0],
+        [gx, gy, range(0.6, 4)],
+        [gx + len * v, gy - h * 0.6, tallBlade ? range(2, 7.1) : range(1, 4.8)],
+        [gx + len * 0.72, gy - h * 0.87, range(0.4, 3.3)],
+        [gx + len, gy - h * range(0.54, 1.28), 0],
       ];
-      if (k % 8 === 0 && s > 0.45)
-        grasses.push({ matrix: c.getTransform(), pts, alpha: range(0.42, 0.89) * a * (tall ? 1 : 0.52) });
-      else new InkBrush(pts).draw(k % 3 ? ink : gray, range(0.36, 0.99) * a, tallBlade ? 0.83 : 0);
+      // 长草与中段草叶交由风层实时摆动，保留较短草叶与根部聚墨在底稿稳扎地面。
+      if (s > 0.22 && (tallBlade || k % 2 === 0)) {
+        grasses.push({
+          kind: 'blade',
+          matrix,
+          pts,
+          alpha: range(0.42, 0.96) * a,
+          shade: k % 3 ? 0 : 1,
+          phase: phaseBase + k * 0.31,
+          sway: (tallBlade ? 1.18 : 0.78) * (0.65 + (len / 135) * 0.65),
+        });
+      } else {
+        new InkBrush(pts).draw(k % 3 ? ink : gray, range(0.36, 0.99) * a, tallBlade ? 0.83 : 0);
+      }
     }
     if (tall)
       for (let k = 0; k < 3; k++) {
         const root = k === 0 ? 108 : range(-15, 108),
-          length = range(k === 0 ? 258 : 180, 304),
+          length = range(k === 0 ? 258 : 180, 304) * plumeScale,
           // 主穗从前蹄右边挑出，靠左的副穗压低，避免与蹄尖相切。
-          rise = k === 0 ? 231 : range(82, s > 0.95 ? 129 : 174);
-        const stem = curve(
-          [
-            [root, 1],
-            [root + length * 0.28, -rise * 0.48],
-            [root + length * 0.7, -rise * 0.92],
-            [root + length, -rise],
-          ],
-          false,
-          2,
-        );
-
-        const stalk = stem
-          .filter((_, i) => i % 10 === 0)
-          .map(([x, y], i) => [x, y, 1.9 - (1.4 * i * 10) / stem.length]);
-        new InkBrush(stalk).draw(ink, 0.8 * a, 0);
+          rise = (k === 0 ? 231 : range(82, s > 0.95 ? 129 : 174)) * plumeScale;
+        const ctrl = [
+          [root, 1],
+          [root + length * 0.28, -rise * 0.48],
+          [root + length * 0.7, -rise * 0.92],
+          [root + length, -rise],
+        ];
+        const stem = curve(ctrl, false, 2);
+        const florets = [];
         for (let i = Math.round(stem.length * 0.73); i < stem.length - 3; i += 3) {
-          const q = stem[i],
-            t = i / stem.length;
-          const v = unit(sub(stem[i + 2], q)),
-            n = normal(v),
-            l = (1.1 - t) * range(36, 84),
-            side = rand() < 0.5 ? 1 : -1;
-          const mid = add(q, add(mul(v, 0.54 * l), mul(n, l * side * 0.19)));
-          const end = add(q, add(mul(v, l), mul(n, side * l * range(0.28, 0.6))));
-          new InkBrush([
-            [...q, 0.2],
-            [...mid, range(0.9, 5.3)],
-            [...end, 0],
-          ]).draw(ink, range(0.43, 0.96) * a, 0);
+          const t = i / stem.length;
+          florets.push({
+            u: t,
+            length: (1.1 - t) * range(36, 84) * plumeScale,
+            side: rand() < 0.5 ? 1 : -1,
+            spread: range(0.28, 0.6),
+            width: range(0.9, 5.3),
+            alpha: range(0.43, 0.96) * a,
+          });
         }
+        grasses.push({
+          kind: 'plume',
+          matrix,
+          ctrl,
+          alpha: 0.82 * a,
+          phase: phaseBase + 1.15 + k * 0.82,
+          sway: (k === 0 ? 1.25 : 0.95) * (length / 245),
+          florets,
+        });
       }
     // 草根聚墨，短叶穿插，避免长叶逐根悬在地面上。
     for (let j = 0; j < 24; j++) {
@@ -587,7 +598,7 @@ function brushes(c, dark, grasses) {
   function field(w, h, stack, x, y, s) {
     rand = randomFor('sedge');
     const scale = stack ? Math.min(w / 820, s) : Math.min(w / 1659, h / 888);
-    const horizon = stack ? h * 0.878 : Math.min(h * 0.84, y + s * 759);
+    const horizon = stack ? Math.min(h * 0.915, y + s * 752) : Math.min(h * 0.84, y + s * 759);
     c.save();
     c.translate(0, horizon);
     c.scale(scale, scale);
@@ -633,8 +644,16 @@ function brushes(c, dark, grasses) {
       }
       rock(X, Y, z);
     }
-    grass(width * 0.013, Math.min(94, floor * 0.5), 0.68, 0.93, !stack);
-    grass(width * 0.22, Math.min(125, floor * 0.71), stack ? 0.74 : 1, 0.94, !stack);
+    if (stack) {
+      // 竖屏让马蹄下方左右各生一丛野草与迎风穗，随马蹄落地位置自然衔接。
+      const backHoof = clamp((x + 30 * s) / scale, width * 0.06, width * 0.34);
+      const foreHoof = clamp((x + 410 * s) / scale, width * 0.42, width * 0.78);
+      grass(backHoof, Math.min(54, floor * 0.52), 0.66, 0.9, false);
+      grass(foreHoof, Math.min(64, floor * 0.72), 0.84, 0.94, true, 0.72);
+    } else {
+      grass(width * 0.013, Math.min(94, floor * 0.5), 0.68, 0.93, true);
+      grass(width * 0.22, Math.min(125, floor * 0.71), 1, 0.94, true);
+    }
     c.restore();
   }
 
@@ -694,7 +713,6 @@ export function paintLandscape(c, dark, w, h, { stack, x, y, s }, art) {
     brush = brushes(c, dark, grasses);
   c.lineJoin = c.lineCap = 'round';
   brush.plain(w, h, stack, x, y, s);
-  if (stack) brush.field(w, h, stack, x, y, s);
   c.save();
   c.translate(x, y);
   c.scale(s, s);
@@ -703,7 +721,7 @@ export function paintLandscape(c, dark, w, h, { stack, x, y, s }, art) {
   c.drawImage(art.canvas, -crop.left, -crop.top, crop.width, crop.height);
   brush.dust();
   c.restore();
-  if (!stack) brush.field(w, h, stack, x, y, s);
+  brush.field(w, h, stack, x, y, s);
   return grasses;
 }
 
@@ -756,17 +774,102 @@ export function paintWind(c, dark, { x, y, s }, art, grasses, t) {
     c.ellipse(a, b, 0.9 + hash(i, 1, 6) * 3.2, 1.15, -0.52, 0, TAU);
     c.fill();
   }
-  c.fillStyle = dark ? p.white : p.deep;
-  for (const [i, { matrix, pts, alpha }] of grasses.entries()) {
-    const move = wind(t, i * 0.36) * 10;
-    const [root, a, b, tip] = pts;
-    c.setTransform(matrix);
-    c.globalAlpha = alpha;
-    c.beginPath();
-    c.moveTo(root[0], root[1]);
-    c.bezierCurveTo(a[0], a[1], b[0] + move * 0.6, b[1], tip[0] + move, tip[1] + move * 0.55);
-    c.bezierCurveTo(b[0] + move * 0.6, b[1] - b[2], a[0], a[1] - a[2], root[0] - root[2], root[1]);
-    c.fill();
+  // 草原季风带动马蹄下青草与高穗同步摇曳，根部锚定、中段柔弯、梢头轻颤。
+  const inkTone = dark ? p.white : p.deep;
+  const grayTone = dark ? p.mist : p.middle;
+  const grassGust = (phase) =>
+    t === 0 ? 0 : 0.28 + 0.72 * wind(t * 1.15, phase) + 0.16 * Math.sin(t * 3.7 + phase * 2.1);
+
+  const bezierPoint = (p0, p1, p2, p3, u) => {
+    const m = 1 - u;
+    const m2 = m * m,
+      u2 = u * u;
+    return [
+      m2 * m * p0[0] + 3 * m2 * u * p1[0] + 3 * m * u2 * p2[0] + u2 * u * p3[0],
+      m2 * m * p0[1] + 3 * m2 * u * p1[1] + 3 * m * u2 * p2[1] + u2 * u * p3[1],
+    ];
+  };
+
+  for (const item of grasses) {
+    c.setTransform(item.matrix);
+    const gust = grassGust(item.phase);
+    if (item.kind === 'blade') {
+      const move = gust * 20 * item.sway;
+      const drop = Math.abs(move) * 0.24 + move * 0.14;
+      const [root, a, b, tip] = item.pts;
+      c.fillStyle = item.shade ? grayTone : inkTone;
+      c.globalAlpha = item.alpha;
+      c.beginPath();
+      c.moveTo(root[0], root[1]);
+      c.bezierCurveTo(
+        a[0] + move * 0.16,
+        a[1] + drop * 0.12,
+        b[0] + move * 0.62,
+        b[1] + drop * 0.55,
+        tip[0] + move,
+        tip[1] + drop,
+      );
+      c.bezierCurveTo(
+        b[0] + move * 0.62,
+        b[1] + drop * 0.55 - b[2],
+        a[0] + move * 0.16,
+        a[1] + drop * 0.12 - a[2],
+        root[0] - root[2],
+        root[1],
+      );
+      c.fill();
+    } else {
+      const move = gust * 28 * item.sway;
+      const drop = Math.abs(move) * 0.26 + move * 0.16;
+      const [p0, c1, c2, p3] = item.ctrl;
+      const q1 = [c1[0] + move * 0.2, c1[1] + drop * 0.15];
+      const q2 = [c2[0] + move * 0.68, c2[1] + drop * 0.6];
+      const q3 = [p3[0] + move, p3[1] + drop];
+
+      // 细茎由根部渐细至梢头
+      c.fillStyle = inkTone;
+      c.globalAlpha = item.alpha;
+      c.beginPath();
+      const steps = 16;
+      const left = [],
+        right = [];
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const pt = bezierPoint(p0, q1, q2, q3, u);
+        const next = bezierPoint(p0, q1, q2, q3, Math.min(1, u + 0.02));
+        const prev = bezierPoint(p0, q1, q2, q3, Math.max(0, u - 0.02));
+        const n = normal(unit(sub(next, prev)));
+        const half = (1.9 - 1.45 * u) * 0.55;
+        left.push([pt[0] + n[0] * half, pt[1] + n[1] * half]);
+        right.push([pt[0] - n[0] * half, pt[1] - n[1] * half]);
+      }
+      c.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < left.length; i++) c.lineTo(left[i][0], left[i][1]);
+      for (let i = right.length - 1; i >= 0; i--) c.lineTo(right[i][0], right[i][1]);
+      c.closePath();
+      c.fill();
+
+      // 梢头穗羽附着于弯曲后的实时主茎，并叠加轻微高频颤动
+      for (let fi = 0; fi < item.florets.length; fi++) {
+        const f = item.florets[fi];
+        const pt = bezierPoint(p0, q1, q2, q3, f.u);
+        const next = bezierPoint(p0, q1, q2, q3, Math.min(1, f.u + 0.03));
+        const v = unit(sub(next, pt));
+        const n = normal(v);
+        const flutter = t === 0 ? 0 : Math.sin(t * 4.5 + item.phase * 1.7 + fi * 0.9) * 3.5;
+        const l = f.length;
+        const mid = add(pt, add(mul(v, 0.54 * l), mul(n, l * f.side * 0.19 + flutter * 0.35)));
+        const end = add(pt, add(mul(v, l), mul(n, f.side * l * f.spread + flutter)));
+        const fn = normal(unit(sub(end, pt)));
+        const hw = f.width * 0.45;
+        c.globalAlpha = f.alpha;
+        c.beginPath();
+        c.moveTo(pt[0], pt[1]);
+        c.quadraticCurveTo(mid[0] + fn[0] * hw, mid[1] + fn[1] * hw, end[0], end[1]);
+        c.quadraticCurveTo(mid[0] - fn[0] * hw, mid[1] - fn[1] * hw, pt[0], pt[1]);
+        c.fill();
+      }
+    }
   }
   c.restore();
 }

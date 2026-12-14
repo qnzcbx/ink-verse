@@ -1,31 +1,36 @@
 import type { Factory, View as SceneView } from '../types';
 import { shared } from '../runtime/shared';
 import { clamp, lerp, motifOpacity, smooth } from '../math';
-import { stacked } from '../layout/sceneLayout';
 import { inkHitMap } from '../brushes/inkHit';
 import { crop, paintPlum, type Blossom } from './plumArt.js';
 
 type Art = { canvas: HTMLCanvasElement; flowers: Blossom[]; hit: ReturnType<typeof inkHitMap> };
-function layout(w: number, h: number) {
-  const mobile = w <= 700;
-  const portrait = stacked(w, h) || w / h < 1.04;
-  // 中宽屏增加横枝占比，逐渐过渡到桌面的原取景。短屏给居中的输入区留空。
-  const tablet = clamp((1280 - w) / 256, 0, 1);
-  let scale;
-  if (mobile) {
-    scale = Math.min(w / 1020, (h * 0.38) / crop.height);
-  } else if (portrait) {
-    // 小屏内容区居中于 41%，下半部约 95px，枝梢在其下入画。
-    const available = clamp(h * 0.59 - 95, h * 0.38, h * 0.46);
-    scale = Math.min(w / lerp(1250, 1020, tablet), lerp(h * 0.38, available, tablet) / crop.height);
+const WIDE_ASPECT = 16 / 9;
+const MID_ASPECT = 1.6;
+const PORTRAIT_ASPECT = 0.45;
+const MIN_VISIBLE_PLUM_WIDTH = 710;
+
+export function plumLayout(w: number, h: number) {
+  const aspect = w / Math.max(1, h);
+  let scale: number;
+  if (aspect >= MID_ASPECT) {
+    scale = Math.min(w / 1825, h / 862);
   } else {
-    const boost = 1 + 0.15 * tablet * clamp((w - 740) / 200, 0, 1);
-    scale = Math.min((w * boost) / 1825, h / 862);
+    // 随容器纵横比连续平滑过渡，保留老干、上枝与主横枝花朵，允许右端极细枝梢自然出画。
+    const edgeHeightRatio = (crop.height * MID_ASPECT) / 1825;
+    const t = smooth(clamp((MID_ASPECT - aspect) / (MID_ASPECT - PORTRAIT_ASPECT), 0, 1));
+    const heightRatio = lerp(edgeHeightRatio, 0.5, t);
+    scale = Math.min((h * heightRatio) / crop.height, w / MIN_VISIBLE_PLUM_WIDTH);
   }
-  const bottom = h - (mobile ? Math.min(30, h * 0.04) : 0) - crop.height * scale;
-  // 保持 V1 的左下入画和横枝比例。横屏上让上梢从输入区域上方掠过。
-  const top = portrait ? bottom : Math.min(bottom, h * 0.39 - (346 - crop.top) * scale);
-  return { x: 0, y: top, w: crop.width * scale, h: crop.height * scale };
+  const rectW = crop.width * scale;
+  const rectH = crop.height * scale;
+  // 统一以底缘锚定：从宽屏约 90% 高度处单调沉降贴底，避免缩窄过程中先上浮再下贴。
+  const botRatio =
+    aspect >= WIDE_ASPECT
+      ? lerp(0.9, 0.99, smooth(clamp((aspect - WIDE_ASPECT) / 0.38, 0, 1)))
+      : lerp(0.9, 1, smooth(clamp((WIDE_ASPECT - aspect) / (WIDE_ASPECT - 0.85), 0, 1)));
+  const top = Math.min(h - rectH, h * botRatio - rectH);
+  return { x: 0, y: top, w: rectW, h: rectH };
 }
 
 const spread = 1100,
@@ -69,7 +74,7 @@ export class PlumScene {
   private readonly tints = new Map<Blossom, Tint>();
   private art?: Art;
   ready!: Promise<void>;
-  private rect?: ReturnType<typeof layout>;
+  private rect?: ReturnType<typeof plumLayout>;
   private opacity = -1;
 
   constructor(
@@ -85,7 +90,7 @@ export class PlumScene {
   // Stage mutates the existing view. Keep the same art, Blossom keys and animation clock.
   resize() {
     const { W, H } = this.env;
-    const rect = (this.rect = layout(W, H));
+    const rect = (this.rect = plumLayout(W, H));
     Object.assign(this.canvas.style, {
       top: rect.y + 'px',
       width: rect.w + 'px',
@@ -181,6 +186,7 @@ export class PlumScene {
   hit(x: number, y: number, now: number) {
     const rect = this.rect;
     if (!rect || !this.art) return false;
+    if (x < 0 || y < 0 || x > this.env.W || y > this.env.H) return false;
     const scale = crop.width / rect.w;
     const u = (x - rect.x) * scale,
       v = (y - rect.y) * scale + crop.top;

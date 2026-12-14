@@ -302,15 +302,23 @@ class InkBrush {
 
 // 只挑外缘的长叶。每叶以自身的落笔点为轴，固定枝与其余叶共用一张底稿。
 const looseLeaves = new Set([
+  'summit-0',
   'crest-0',
+  'crest-2',
   'distance-0',
+  'distance-1',
   'crown-0',
+  'crown-2',
   'cross-0',
   'shadowTop-2',
+  'great-0',
   'great-1',
+  'lift-0',
   'flag-0',
   'fall-0',
   'lower-0',
+  'outer-0',
+  'plume-0',
   'plume-1',
   'haze-0',
 ]);

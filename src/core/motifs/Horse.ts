@@ -1,7 +1,6 @@
 import type { Factory, View as SceneView } from '../types';
 import { shared } from '../runtime/shared';
-import { motifOpacity } from '../math';
-import { stacked } from '../layout/sceneLayout';
+import { clamp, lerp, motifOpacity, smooth } from '../math';
 import { inkHitMap } from '../brushes/inkHit';
 import {
   crop,
@@ -13,19 +12,40 @@ import {
 } from './horseArt.js';
 
 type Art = HorseArt & { hit: ReturnType<typeof inkHitMap> };
-function layout(w: number, h: number): HorseLayout {
-  const stack = stacked(w, h);
-  if (stack) {
-    const s = Math.min(w / 730, (h * (h <= 620 ? 0.36 : 0.415)) / 740);
-    return { stack, s, x: w * 0.46 - 315 * s, y: h * (h <= 620 ? 0.775 : 0.748) - 390 * s };
+const WIDE_ASPECT = 1.75;
+const DESKTOP_ASPECT = 4 / 3;
+const PORTRAIT_ASPECT = 0.45;
+
+export function horseLayout(w: number, h: number): HorseLayout {
+  const aspect = w / Math.max(1, h);
+  let s: number;
+  if (aspect >= DESKTOP_ASPECT) {
+    s = Math.min(w / 1659, h / 948);
+  } else {
+    // 随容器纵横比连续平滑过渡，竖屏保持骏马体量并让马耳完整落于输入区下方。
+    const edgeSOverH = DESKTOP_ASPECT / 1659;
+    const t = smooth(clamp((DESKTOP_ASPECT - aspect) / (DESKTOP_ASPECT - PORTRAIT_ASPECT), 0, 1));
+    const sOverH = lerp(edgeSOverH, 0.435 / 726, t);
+    s = Math.min(h * sOverH, w / 700);
   }
-  const s = Math.min(w / 1659, h / 948);
-  return {
-    stack,
-    s,
-    x: Math.max(0, (w / 1659 - s) * 368),
-    y: Math.max(h * 0.036, (h - s * 948) * 0.5),
-  };
+
+  const x =
+    aspect >= DESKTOP_ASPECT
+      ? Math.max(0, (w / 1659 - s) * 368)
+      : lerp(0, w * 0.44 - 295 * s, smooth(clamp((DESKTOP_ASPECT - aspect) / (DESKTOP_ASPECT - 0.75), 0, 1)));
+
+  // 统一以马蹄落地线锚定：宽屏沿用原有构图，缩窄时单调平稳沉降，绝不先上浮再下贴。
+  let y: number;
+  if (aspect >= WIDE_ASPECT) {
+    y = Math.max(h * 0.036, (h - s * 948) * 0.5);
+  } else {
+    const edgeHoof = 0.036 + 755 / 948;
+    const yt = smooth(clamp((WIDE_ASPECT - aspect) / (WIDE_ASPECT - 0.65), 0, 1));
+    const hoofRatio = lerp(edgeHoof, 0.942, yt);
+    y = h * hoofRatio - 755 * s;
+  }
+
+  return { stack: aspect < 1, s, x, y };
 }
 
 export class HorseScene {
@@ -62,7 +82,7 @@ export class HorseScene {
   configure(now: number) {
     const { W, H, dark } = this.env;
     this.now = now;
-    this.view = layout(W, H);
+    this.view = horseLayout(W, H);
     this.dark = dark;
     this.ready = acquire(String(dark), this.env.signal).then((art) => {
       if (art && !this.env.signal.aborted) this.draw(art);
@@ -100,6 +120,7 @@ export class HorseScene {
     paintWind(c, this.dark!, this.view, this.art, this.grasses, ms / 1000);
   }
   hit(x: number, y: number) {
+    if (x < 0 || y < 0 || x > this.env.W || y > this.env.H) return false;
     const { x: left, y: top, s } = this.view;
     return this.art?.hit((x - left) / s + crop.left, (y - top) / s + crop.top, 10 / s) ?? false;
   }
