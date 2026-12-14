@@ -28,6 +28,7 @@ const loaders = {
   'lotus-fish': () => import('../motifs/LotusFish'),
   rain: () => import('../motifs/Rain'),
   boat: () => import('../motifs/Boat'),
+  'pine-crane': () => import('../motifs/PineCrane'),
   mountain: () => import('../motifs/Mountain'),
   fish: loadFish,
 };

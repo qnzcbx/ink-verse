@@ -1,23 +1,23 @@
 import {motifs,InkVerse,type Motif} from '../../src/main'
-const scene=new InkVerse({container:document.querySelector('main')!,motif:'boat'})
+let current:Motif='boat'
+const scene=new InkVerse({container:document.querySelector('main')!,motif:current})
 const status=document.querySelector('output')!
 function fail(e:Error){if(e.name!=='AbortError')status.textContent=e.message}
 scene.ready.catch(fail)
-for(const {id,name} of motifs){
-  const button=document.createElement('button')
-  button.dataset.id=id
-  button.textContent=name
-  button.setAttribute('aria-pressed',String(id==='boat'))
-  document.querySelector('nav')!.append(button)
-}
-const choices=document.querySelectorAll<HTMLButtonElement>('nav button')
-choices.forEach(button=>button.onclick=async()=>{
+const picker=document.querySelector('select')!
+for(const {id,name} of motifs) picker.add(new Option(name,id))
+picker.value=current
+picker.onchange=async()=>{
+  const next=picker.value as Motif
   try{
-    await scene.setMotif(button.dataset.id as Motif)
-    choices.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+    await scene.setMotif(next)
+    current=next
     status.textContent=''
-  }catch(e){fail(e as Error)}
-})
+  }catch(e){
+    if((e as Error).name!=='AbortError') picker.value=current
+    fail(e as Error)
+  }
+}
 function toggle(id:string,apply:(on:boolean)=>void){
   const button=document.getElementById(id)!
   button.onclick=()=>{

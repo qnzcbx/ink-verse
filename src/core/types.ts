@@ -6,6 +6,7 @@ export type Motif =
   | 'lotus-rain'
   | 'lotus-fish'
   | 'boat'
+  | 'pine-crane'
   | 'mountain'
   | 'fish'
   | 'none'

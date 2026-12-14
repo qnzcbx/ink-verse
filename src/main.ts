@@ -4,11 +4,12 @@ export const motifs = Object.freeze(
     ['bamboo', '疏竹曳影'],
     ['plum', '梅枝映雪'],
     ['fish', '鱼游浅底'],
-    ['lotus-rain', '荷叶听雨'],
+    ['lotus-rain', '菡萏微雨'],
     ['lotus-fish', '鱼戏莲叶'],
     ['shrimp', '群虾戏水'],
     ['horse', '骏马踏风'],
     ['boat', '轻舟入梦'],
+    ['pine-crane', '松鹤栖云'],
   ].map(([id, name]) => Object.freeze({ id: id as import('./core/types').Motif, name })),
 );
 export { InkVerse } from './core/InkVerse';

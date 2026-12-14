@@ -102,7 +102,7 @@ scenario = """async ([controlled,old])=>{
  advance(8000);check(!tints().length,'expiry')
  a.configure({animated:false});hit();size(768,1024,1)
  check(tints().length===1&&ink(tints()[0])>0,'static')
- for(const id of ['mountain','bamboo','fish','lotus-rain','lotus-fish','shrimp','horse','boat','plum']){
+ for(const id of ['mountain','bamboo','fish','lotus-rain','lotus-fish','shrimp','horse','boat','pine-crane','plum']){
    await a.setMotif(id);check(Object.values(a.layers).length&&!tints().length,'switch '+id)
  }
  check(base!==a.layers.base&&!base.isConnected,'stale base')

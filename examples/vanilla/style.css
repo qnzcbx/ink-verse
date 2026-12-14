@@ -7,19 +7,21 @@ body {
     SimSun,
     serif;
   --accent: #a1422e;
+  --paper: #f8f6f0;
 }
 body.night {
   background: #263333;
   color: #d3d6c9;
   --accent: #e89b72;
+  --paper: #171c1d;
+  color-scheme: dark;
 }
 main {
   position: fixed;
   inset: 0;
 }
 header,
-nav,
-aside {
+nav {
   position: fixed;
   display: flex;
   align-items: center;
@@ -63,116 +65,86 @@ header.brand {
   white-space: nowrap;
 }
 nav {
-  left: 50%;
-  transform: translateX(-50%);
+  right: 4%;
+  gap: clamp(12px, 1.5vw, 22px);
+  font-size: 14px;
   white-space: nowrap;
 }
-aside {
-  right: 4%;
-  font-size: 13px;
-  gap: 16px;
-}
-button {
+button,
+select {
   font: inherit;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   cursor: pointer;
   color: inherit;
   border: none;
   background: none;
-  padding: 10px 0;
-  opacity: 0.75;
+  padding: 9px 0;
+}
+select {
+  border-bottom: 1px solid #8886;
+}
+option {
+  background: var(--paper);
 }
 button:hover,
 button[aria-pressed="true"] {
-  opacity: 1;
   color: var(--accent);
 }
-nav button[aria-pressed="true"] {
+button[aria-pressed="true"] {
   box-shadow: 0 1px;
-}
-aside button[aria-pressed="true"]::before {
-  content: "";
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: middle;
-  margin-right: 5px;
 }
 output {
   position: fixed;
   bottom: 4%;
   left: 4%;
 }
-.quiet :is(header, nav, aside) {
+.quiet :is(header, nav) {
   display: none;
 }
-@media (max-width: 960px) {
-  header,
-  aside {
-    top: 14px;
-  }
-  nav {
-    top: 72px;
-    gap: 25px;
-  }
-  small {
-    display: none;
+body:has([data-motif="pine-crane"]) :is(nav, header) {
+  background: color-mix(in srgb, var(--paper) 93%, transparent);
+  box-shadow: 0 0 12px 6px var(--paper);
+  border-radius: 5px;
+}
+@media (max-width: 960px), (max-height: 510px) {
+  header, nav {
+    top: 10px;
   }
 }
 @media (max-width: 640px) {
   header.brand {
     gap: 8px;
   }
-
   .seal {
     width: 32px;
     height: 32px;
     font-size: 19px;
   }
-
   .brand-chinese {
     font-size: 14px;
   }
-
   .brand-en {
     display: none;
   }
-}
-@media (max-height: 510px) {
   nav {
-    top: 8px;
+    gap: clamp(7px, 2.4vw, 12px);
+    font-size: clamp(12px, 3.5vw, 14px);
   }
-  aside {
-    top: auto;
-    bottom: 5px;
-    background: Canvas;
-    color: CanvasText;
-    padding-inline: 12px;
+  button, select {
+    letter-spacing: 0;
   }
 }
-
-nav {
-  top: 90px;
-  gap: clamp(10px, 2vw, 32px);
+@media (max-width: 434px) {
+  .brand-chinese {
+    display: none;
+  }
 }
-@media (max-width: 800px) {
+@media (max-width: 305px) {
+  header.brand {
+    display: none;
+  }
   nav {
-    top: 70px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0 7vw;
-    height: auto;
-    font-size: 14px;
-  }
-  aside {
-    gap: 10px;
-  }
-}
-@media (max-height: 510px) {
-  nav {
-    top: 6px;
-    gap: 0 4vw;
+    max-width: 92%;
+    overflow-x: auto;
   }
 }

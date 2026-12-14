@@ -40,7 +40,7 @@ function submit() {
       :background="transparent ? 'transparent' : 'paper'"
     />
     <main>
-      <nav>
+      <nav :class="{ veil: motif === 'pine-crane' }">
         <select v-model="motif" aria-label="意象">
           <option v-for="m in motifs" :key="m.id" :value="m.id">{{ m.name }}</option>
         </select>
@@ -48,7 +48,7 @@ function submit() {
         <button :aria-pressed="transparent" @click="transparent = !transparent">透明</button>
         <button :aria-pressed="dark" @click="dark = !dark">{{ dark ? '日间' : '夜色' }}</button>
       </nav>
-      <section>
+      <section :class="{ pine: motif === 'pine-crane' }">
         <h1>{{ greeting }}</h1>
         <form @submit.prevent="submit">
           <input
@@ -193,10 +193,38 @@ output {
 output:not(:empty) {
   padding: 8px 14px;
 }
+nav.veil {
+  padding-inline: 8px;
+  background: color-mix(in srgb, var(--paper) 91%, transparent);
+  border-radius: 6px;
+}
 @media (max-width: 1024px) {
   section {
     width: min(560px, 90%);
     top: 40%;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  section.pine {
+    left: 66%;
+    width: min(600px, 60%);
+  }
+}
+@media (orientation: portrait) {
+  section.pine {
+    top: 32%;
+    width: min(520px, 86%);
+  }
+  .pine h1 {
+    width: fit-content;
+    margin: 0 auto 12px;
+    font-size: clamp(17px, 4.7vw, 26px);
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    box-shadow: 0 0 18px 13px var(--paper);
+    border-radius: 8px;
+  }
+  .pine form {
+    padding-block: 4px;
   }
 }
 @media (max-height: 480px) {

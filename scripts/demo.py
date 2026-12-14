@@ -6,7 +6,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1] / 'dist-demo'
-motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp plum'.split()
+motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane plum'.split()
 errors = []
 loaded = set()
 
@@ -47,14 +47,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
             page.goto(base + (path if vue else ''))
             page.wait_for_url(base + path)
             page.wait_for_load_state('networkidle')
-            assert page.locator('option' if vue else 'nav button').count() == 9
+            assert page.locator('option').count() == len(motifs)
+            for key, label in [('lotus-rain', '菡萏微雨'), ('bamboo', '疏竹曳影'), ('pine-crane', '松鹤栖云')]:
+                expect(page.locator(f'option[value="{key}"]')).to_have_text(label)
             for name in motifs:
-                if vue:
-                    page.locator('select').select_option(name)
-                else:
-                    button = page.locator(f'[data-id="{name}"]')
-                    button.click()
-                    expect(button).to_have_attribute('aria-pressed', 'true', timeout=15000)
+                page.get_by_role('combobox', name='意象').select_option(name)
                 scene = page.locator(f'.ink-verse[data-motif="{name}"]')
                 expect(scene.locator('canvas').first).to_be_visible()
                 if name in ('bamboo', 'plum', 'horse', 'lotus-rain'):
@@ -81,7 +78,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
             assert not touch_flowers(page)
             toggle.click()
             assert touch_flowers(page)
-            print('PASS', path, '9 motifs, theme, interaction')
+            print('PASS', path, len(motifs), 'motifs, theme, interaction')
             page.close()
         assets = {f.name for f in (root / 'assets').iterdir()}
         print('browser assets', len(loaded), 'remaining', assets - loaded)

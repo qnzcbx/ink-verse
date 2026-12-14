@@ -30,6 +30,19 @@ with sync_playwright() as p:
    if(!down(222,638))return false
    s.frame(2500)
    if(!changed(stillHull,sample(550,85)))return false
+   await s.setMotif('pine-crane')
+   const sky=(x,y)=>s.layers.wind.getContext('2d').getImageData(x,y,74,64).data
+   const pine=s.layers.base.toDataURL()
+   s.frame(2200)
+   const neck=sky(272,411), mist=sky(308,748)
+   await s.setMotif('pine-crane')
+   s.frame(1100)
+   if(down(218,300)||!down(302,444)||!down(340,780))return false
+   s.frame(2200)
+   if(!changed(neck,sky(272,411))||!changed(mist,sky(308,748)))return false
+   if(s.layers.base.toDataURL()!==pine)return false
+   s.frame(3200,true)
+   if(down(302,444)||down(340,780))return false
    await s.setMotif('mountain')
    if(!s.layers.mask||s.layers.base===s.layers.mask)return false
    const rejected=await s.setMotif('invalid').catch(e=>e.name)
@@ -48,4 +61,4 @@ with sync_playwright() as p:
    return ok
  }""")
  b.close()
- print('PASS controlled, DPR, hull vs water, unsupported motif, failed chunk recovery')
+ print('PASS controlled, DPR, hull vs water, crane and mist, unsupported motif, failed chunk recovery')

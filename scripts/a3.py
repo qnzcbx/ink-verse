@@ -104,11 +104,26 @@ with sync_playwright() as p:
    return await acquire('day',new AbortController().signal)==='fresh'&&calls.length===2
  }""")
  t.set_viewport_size(dict(width=1440,height=900))
- assert t.locator('nav button').count()==9
+ assert t.locator('nav option').count()==10
  t.locator('#motion').click()
- t.locator('[data-id=bamboo]').click()
+ t.locator('select').select_option('bamboo')
  t.wait_for_selector('[data-ready=true]')
  t.screenshot(path=out/'gallery.png')
+ t.locator('select').select_option('pine-crane')
+ t.wait_for_selector('[data-motif=pine-crane] canvas')
+ for w,h in [(1440,900),(768,1024),(531,816),(390,844),(320,568)]:
+  t.set_viewport_size(dict(width=w,height=h))
+  t.wait_for_function("document.querySelector('canvas').width===innerWidth")
+  assert t.evaluate("""()=>[...document.querySelectorAll('nav button,nav select')].every(b=>{
+    const r=b.getBoundingClientRect()
+    return r.left>=0 && r.right<=innerWidth && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b
+  })""")
+  t.screenshot(path=out/f'pine-gallery-{w}.png')
+  t.keyboard.press('Escape')
+  assert not t.locator('nav').is_visible()
+  t.screenshot(path=out/f'pine-art-{w}.png')
+  t.keyboard.press('Escape')
+ t.set_viewport_size(dict(width=1440,height=900))
  t.goto(url+'vue-consumer/')
  t.wait_for_selector('.ink-verse canvas')
  t.wait_for_timeout(3100)
@@ -160,6 +175,19 @@ with sync_playwright() as p:
  t.wait_for_selector('[data-ready=true]')
  t.wait_for_timeout(1050)
  t.screenshot(path=out/'overlap.png')
+ field.press('Escape')
+ if t.locator('nav button').nth(1).get_attribute('aria-pressed')=='true':
+  t.locator('nav button').nth(1).click()
+ t.emulate_media(reduced_motion='reduce')
+ t.locator('select').select_option('pine-crane')
+ t.wait_for_selector('[data-motif=pine-crane] canvas')
+ for w,h in [(1440,900),(1024,768),(768,1024),(531,816),(390,844),(320,568),(844,390)]:
+  t.set_viewport_size(dict(width=w,height=h))
+  t.wait_for_function("document.querySelector('canvas').width===innerWidth")
+  for mode in ['light','dark']:
+   night=t.locator('nav button').last
+   if (night.get_attribute('aria-pressed')=='true')!=(mode=='dark'):night.click()
+   t.screenshot(path=out/f'pine-vue-{w}-{mode}.png')
  assert not errors,errors
  print('Vue and gallery pass',b.version)
  b.close()
