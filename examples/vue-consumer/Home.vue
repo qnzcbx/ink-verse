@@ -228,6 +228,10 @@ nav.veil {
   }
 }
 @media (max-height: 480px) {
+  section.pine {
+    left: 62%;
+    width: min(540px, 65%);
+  }
   section {
     top: 55%;
   }

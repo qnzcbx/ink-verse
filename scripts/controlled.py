@@ -43,6 +43,17 @@ with sync_playwright() as p:
    if(s.layers.base.toDataURL()!==pine)return false
    s.frame(3200,true)
    if(down(302,444)||down(340,780))return false
+   s.resize(1672,930)
+   s.frame(1000)
+   const ash=s.layers.base.toDataURL(), high=sky(1080,557)
+   const wing=sky(157,475)
+   if(!down(289,490))return false
+   s.frame(1460)
+   if(!changed(high,sky(1080,557)))return false
+   s.frame(3450)
+   if(!changed(wing,sky(157,475)))return false
+   if(ash!==s.layers.base.toDataURL())return false
+   s.resize(390,844)
    await s.setMotif('mountain')
    if(!s.layers.mask||s.layers.base===s.layers.mask)return false
    const rejected=await s.setMotif('invalid').catch(e=>e.name)

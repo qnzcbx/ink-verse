@@ -1,10 +1,12 @@
 import { noise, randomFor, lerp, PI, TAU, smooth, clamp } from '../brushes/geometry.js';
 import { surface } from '../runtime/surface';
+import { feet, hocks, standingPose, flightPose } from './craneMotion';
 
 type Context = CanvasRenderingContext2D;
 type Point = [number, number];
 type Node = [number, number, number];
 type Paint = string | CanvasGradient;
+type Spray = { x: number; y: number; angle: number; path: Path2D; color: string };
 
 // 笔路的第三个分量是笔腹宽度。树皮的皴线与树干共用同一条中轴。
 function spine(nodes: Node[]) {
@@ -32,6 +34,8 @@ function spine(nodes: Node[]) {
 }
 
 class Ink {
+  readonly tips: Spray[] = [];
+  private boughs: Node[] = [];
   readonly ink: string;
   readonly paper: string;
   readonly bark: string;
@@ -108,7 +112,11 @@ class Ink {
       n = axis.length - 1,
       seed = this.range(1, 5000) | 0;
     const heavy = nodes[0][2] > 23;
-    for (let i = 0; i < Math.min(n, 14); i++) axis[i][2] *= 0.13 + 0.87 * Math.sin((i / 14) * PI * 0.5);
+    this.boughs.push(...axis);
+    const join = heavy ? 14 : 5;
+    for (let i = 0; i < Math.min(n, join); i++)
+      axis[i][2] *= 0.46 + 0.54 * Math.sin((i / join) * PI * 0.5);
+    for (let i = 0; i < Math.min(n, 10); i++) axis[n - i][2] *= 0.14 + 0.86 * smooth(i / 10);
     const normals = axis.map((_, i) => {
       const [x, y] = axis[Math.max(i - 1, 0)],
         [xx, yy] = axis[Math.min(i + 1, n)];
@@ -120,7 +128,8 @@ class Ink {
         [u, v] = normals[i];
       const r =
         w * f * (0.89 + 0.24 * noise(i * 0.13, f, seed) + 0.12 * (noise(i * 0.66, f, seed) - 0.5));
-      return [x + u * r, y + v * r];
+      const twist = heavy ? w * 0.09 * Math.sin(i * 0.056 + seed) * Math.max(0, 1 - 4 * f * f) : 0;
+      return [x + u * (r + twist), y + v * (r + twist)];
     }
     function strip(lo: number, hi: number, start = 0, end = n) {
       c.beginPath();
@@ -131,9 +140,9 @@ class Ink {
     strip(-0.52, 0.52);
     this.wash(this.ink, 0.93);
     strip(-0.47, 0.42);
-    this.wash(this.bark, 0.94);
+    this.wash(this.bark, heavy ? 0.94 : 0.55);
     strip(-0.37, 0.11);
-    this.wash(this.paper, 0.32);
+    this.wash(this.paper, heavy ? 0.32 : 0.12);
     strip(0.18, 0.46);
     this.wash(this.ink, 0.43);
     if (!heavy && nodes[0][2] < 6) return;
@@ -161,6 +170,27 @@ class Ink {
       for (let i = end; i >= k; i--) c.lineTo(...edge(i, -1));
       this.wash(light ? this.paper : this.ink, this.range(0.12, 0.64));
     }
+    if (heavy) {
+      // 贴着亮脊两侧皴擦，弯折处落短横裂，枯笔断在树皮的凸面。
+      for (let i = 4; i < n - 9; i += 4) {
+        const f = noise(i * 0.21, 2, seed) * 0.8 - 0.4;
+        const q = at(i, f),
+          r = at(i + 9, f + 0.035);
+        this.flick(
+          ...q,
+          r[0] - q[0],
+          r[1] - q[1],
+          0.84,
+          f < 0 ? 1.5 : 2.3,
+          f < 0 ? this.paper : this.ink,
+          0.46,
+        );
+        if (i % 12 === 4) {
+          const v = at(i + 3, f + 0.13);
+          this.line([q, at(i + 1, f + 0.08), v, at(i + 6, f + 0.12)], 0.84, this.ink, 0.52);
+        }
+      }
+    }
     for (let j = 0; j < n * 1.6; j++) {
       const i = this.range(0, n) | 0;
       const f = this.rand() < 0.5 ? -0.47 : 0.48;
@@ -184,25 +214,47 @@ class Ink {
     c.translate(x, y);
     c.rotate(tilt);
     const leaf = this.dark ? '#b4beb0' : '#535841';
+    const fork: Point = [Math.sin(x) * 5, -rise * 0.26];
+    // 芽丛的构图锚点未必恰好落在枝干上，短枝从最近的枝轴生出。
+    const distance = ([u, v]: Node) => (u - x) ** 2 + (v - y) ** 2;
+    const [bx, by] = this.boughs.reduce((a, b) => (distance(a) < distance(b) ? a : b));
+    const root: Point = [
+      (bx - x) * Math.cos(tilt) + (by - y) * Math.sin(tilt),
+      (by - y) * Math.cos(tilt) - (bx - x) * Math.sin(tilt),
+    ];
+    this.line(
+      [root, [(root[0] + fork[0]) * 0.5 + 2, (root[1] + fork[1]) * 0.5], fork],
+      3.3,
+      this.dark ? this.bark : '#403528',
+      0.95,
+    );
+    this.flick(...root, fork[0] - root[0], fork[1] - root[1], 1, 2, this.ink, 0.77);
     for (const sign of [-1, 1]) {
-      let last: Point = [0, 0];
+      let last: Point = fork;
       const n = Math.ceil(w / 14);
       for (let j = 0; j < n; j++) {
         const t = (j + 1) / n;
         const px = w * t * sign,
           py = -rise * (1 - t * t) * 0.61 + this.range(-5, 5);
         const mid: Point = [
-          lerp(last[0], px, j ? 0.52 : 0.78),
+          lerp(last[0], px, j ? 0.52 : 0.29),
           lerp(last[1], py, 0.62) + this.range(-4, 4),
         ];
-        this.line([last, mid, [px, py]], (1 - t) * 3.7 + 1, this.ink, 0.88);
-        this.line([last, mid, [px, py]], (1 - t) * 1.6 + 0.38, this.bark, 0.96);
+        const width = (1 - t) * 3.7 + 1;
+        c.beginPath();
+        c.moveTo(...last);
+        c.quadraticCurveTo(...mid, px, py);
+        c.strokeStyle = this.dark ? '#827e70' : '#47392c';
+        c.globalAlpha = 0.9;
+        c.lineWidth = width;
+        c.stroke();
+        this.flick(...last, px - last[0], py - last[1], sign * 0.81, width * 0.51, this.ink, 0.73);
         const tx = px + sign * this.range(-6, 13),
           ty = py - this.range(6, 16);
         this.line(
           [
             [px, py],
-            [px + sign * 6, py - 2],
+            [lerp(px, tx, 0.68), py - 3],
             [tx, ty],
           ],
           this.range(0.7, 2.1),
@@ -233,22 +285,34 @@ class Ink {
             this.ink,
             0.76,
           );
-          const lean = this.range(-0.47, 0.47) + sign * t * 0.57;
+          const lean = this.range(-0.47, 0.47) + sign * t * 0.71 + (ax - tx) * 0.047;
+          const density = noise(ax * 0.09, ay * 0.17, x);
+          const path = new Path2D();
+          this.soft(ax + 3, ay - 6, 15 * size, 11 * size, this.jade, 0.18 + density * 0.23, lean);
           for (let i = 0; i < 21; i++) {
-            const a = lean + this.range(-1.48, 1.48),
-              l = size * this.range(11, 29);
+            const a = lean + this.range(-1.48, 1.48) * (0.44 + 0.66 * density),
+              l = size * this.range(10, 29) * (0.86 + 0.24 * density);
             const shade = i % 5 === 0 ? leaf : i % 3 === 1 ? this.jade : this.ink;
-            this.flick(
-              ax,
-              ay,
-              Math.sin(a) * l,
-              -Math.cos(a) * l,
-              this.range(-2.7, 2.7),
-              this.range(0.8, 2.48),
-              shade,
-              this.range(0.41, 0.88),
-            );
+            const bow = this.range(-2.7, 2.7),
+              weight = this.range(0.69, 2.3),
+              alpha = this.range(0.41, 0.88);
+            const dx = Math.sin(a) * l,
+              dy = -Math.cos(a) * l;
+            if (i > 10 + density * 11) continue;
+            if (b === 1 && i < 5) {
+              path.moveTo(0, 0);
+              path.quadraticCurveTo(dx * 0.43 + bow, dy * 0.43, dx, dy);
+              path.quadraticCurveTo(dx * 0.43 + bow + weight, dy * 0.43 + weight * 0.42, 0, 0);
+            } else this.flick(ax, ay, dx, dy, bow, weight, shade, alpha * (b === 2 ? 0.68 : 1));
           }
+          if (b === 1)
+            this.tips.push({
+              x: x + ax * Math.cos(tilt) - ay * Math.sin(tilt),
+              y: y + ax * Math.sin(tilt) + ay * Math.cos(tilt),
+              angle: tilt,
+              path,
+              color: leaf,
+            });
           this.dot(ax, ay, 2, 1.3, this.moss, 0.72);
         }
       }
@@ -426,6 +490,9 @@ function pine(p: Ink, y: number) {
     [452, 159, 21],
     [486, 136, 1],
   ]);
+  p.soft(96, y + 14, 96, 18, p.ink, 0.45, 0.08);
+  p.soft(170, y + 40, 66, 13, p.ink, 0.48, -0.71);
+  p.soft(180, y - 7, 55, 12, p.ink, 0.48, 0.42);
   p.branch([
     [76, y - 88, 61],
     [63, y - 27, 51],
@@ -482,12 +549,16 @@ function crag(p: Ink, edge: Point[], depth: number, slant: number) {
   c.lineTo(rim[0][0] + slant, top + depth);
   c.closePath();
   p.wash(g, 0.94);
+  // 顶面压平，石肩以下分成正面与背阴侧面，皴笔在裂隙处换向。
+  const ledge = depth === 259;
+  const split = depth === 215 ? 437 : ledge ? 357 : 299;
   for (const [x, y] of rim) {
-    const l = p.range(0.19, 0.86) * Math.max(1, depth + top - y);
-    const f = noise(x * 0.025, y * 0.01, 33) + 0.28 * noise(x * 0.09, y * 0.15, 27);
+    const side = smooth((x - split + noise(y * 0.04, x * 0.02, 24) * 25) / 43);
+    const l = p.range(0.13, 0.72) * Math.max(1, depth + top - y);
+    const f = noise(x * 0.025, y * 0.01, 33) + 0.28 * noise(x * 0.09, y * 0.15, 27) + 0.21 * side;
     const color = f > 0.68 ? p.ink : p.paper;
-    const dx = (slant * l) / depth + p.range(-30, 23);
-    p.flick(x, y, dx, l, p.range(-29, 23), p.range(7, 24), color, p.range(0.055, 0.155));
+    const dx = lerp(slant / depth, depth === 215 ? 0.2 : -0.27, side) * l + p.range(-30, 23);
+    p.flick(x, y, dx, l, p.range(-29, 23), p.range(6, 21), color, p.range(0.043, 0.124));
     for (let j = 0; j < 3; j++) {
       const a = p.range(0, 0.43),
         z = p.range(0.04, 0.56);
@@ -514,17 +585,42 @@ function crag(p: Ink, edge: Point[], depth: number, slant: number) {
         );
       }
     }
-    p.dot(x, y, p.range(1, 6), p.range(0.73, 3.4), p.ink, p.range(0.22, 0.68), -0.3);
-    if (f > 0.49) {
+    p.dot(
+      x,
+      y,
+      p.range(1, 6),
+      p.range(0.73, 3.4),
+      p.ink,
+      p.range(0.22, 0.68) * (ledge ? 0.55 : 1),
+      -0.3,
+    );
+    if (f > 0.49 && (!ledge || x < 215 || x > 302)) {
       const r = p.range(0.6, 3.3);
       p.dot(x, y - 2, r * 1.6, r, p.moss, 0.79, -0.4);
       p.dot(x + 1, y - 4, r, r * 0.5, p.paper, 0.54);
     }
   }
+  const random = randomFor('rock-face' + depth);
+  for (let i = 0; i < rim.length; i += 3 + Math.floor(random() * 11)) {
+    const [x, y] = rim[i];
+    const shade = x > split;
+    const tilt = (shade ? (depth === 215 ? 0.22 : -0.31) : slant / depth) + random() * 0.27 - 0.13;
+    const length = (0.07 + random() * 0.41) * (top + depth - y);
+    if (length < 12) continue;
+    const joint: Point = [x + tilt * length * 0.27 + random() * 10, y + length * 0.31];
+    const end: Point = [x + tilt * length - 12 * random(), y + length];
+    const width = 3 + random() * 11;
+    p.flick(x, y, end[0] - x, length, random() * 8, width, shade ? p.ink : p.paper, shade ? 0.2 : 0.21);
+    if (random() > 0.53) {
+      p.line([[x, y], joint, [joint[0] - 7, joint[1] + 4], end], 0.6 + random(), p.ink, 0.27);
+      p.flick(...joint, end[0] - joint[0], end[1] - joint[1], 4, 3.5, p.ink, 0.36);
+    }
+  }
+  return rim;
 }
 
 function cliff(p: Ink) {
-  crag(
+  const upper = crag(
     p,
     [
       [-120, -44],
@@ -538,8 +634,16 @@ function cliff(p: Ink) {
     259,
     -161,
   );
-  p.soft(267, 1, 174, 27, p.paper, 0.59, -0.086);
-  p.soft(271, 4, 119, 9, p.bark, 0.46, -0.045);
+  p.c.save();
+  p.c.beginPath();
+  for (const point of upper) p.c.lineTo(...point);
+  p.c.lineTo(390, 60);
+  p.c.lineTo(0, 60);
+  p.c.clip();
+  p.soft(267, 1, 174, 27, p.paper, p.dark ? 0.46 : 0.78, -0.086);
+  p.soft(271, 4, 119, 9, p.bark, 0.31, -0.045);
+  p.flick(182, 10, 150, -14, -2, 13, p.paper, 0.5);
+  p.c.restore();
   crag(
     p,
     [
@@ -555,7 +659,7 @@ function cliff(p: Ink) {
     222,
     -157,
   );
-  crag(
+  const lower = crag(
     p,
     [
       [194, 162],
@@ -570,12 +674,12 @@ function cliff(p: Ink) {
     215,
     127,
   );
-  for (const [x, y] of [
-    [323, -16],
-    [500, 118],
-    [593, 165],
-    [35, -52],
-  ]) {
+  const seat = (x: number) => {
+    const points = x > 402 ? lower : upper;
+    return points.reduce((a, b) => (Math.abs(a[0] - x) < Math.abs(b[0] - x) ? a : b))[1] + 2;
+  };
+  for (const x of [323, 500, 593, 35]) {
+    const y = seat(x);
     for (let j = 0; j < 21; j++) {
       const dx = p.range(-44, 57),
         dy = p.range(-41, 3);
@@ -592,8 +696,8 @@ function cliff(p: Ink) {
     }
   }
   for (const [x, y] of [
-    [410, 93],
-    [547, 151],
+    [410, seat(410)],
+    [547, seat(547)],
     [109, -115],
   ]) {
     for (let j = 0; j < 6; j++) {
@@ -624,287 +728,432 @@ function cliff(p: Ink) {
   }
 }
 
-// 鹤足以石台为零点，颈从肩部另起一笔，顾盼时不牵动足趾。
-function standingCrane(p: Ink) {
-  const c = p.c;
-  const bone = p.dark ? '#c8bda7' : '#524639';
-  const grey = p.dark ? '#7e817d' : '#aa9989';
-  const black = p.dark ? '#343c40' : '#29292a';
-  for (const [x, y, dx] of [
-    [251, -7, 10],
-    [263, 1, 13],
-  ]) {
-    p.soft(x + 6, y + 1, 31, 5, p.ink, 0.37);
+// 鹤足以石台为零点。两只足掌的方向、受力点与岩面相接，跗跖不参与呼吸。
+function legs(p: Ink) {
+  const bone = p.dark ? '#a59880' : '#504439';
+  feet.forEach(([x, y], i) => {
+    const [a, b] = hocks[i];
+    const thigh: Point = [261 + 15 * i, -119];
+    p.soft(x + 5, y + 1, 27, 5, p.ink, 0.54, -0.04);
+    p.line([thigh, [a, b], [x, y]], 3.65, bone, 0.98);
     p.line(
       [
-        [x + dx, -115],
-        [x - 1, -75],
-        [x, y],
+        [thigh[0] + 0.8, -119],
+        [a + 0.78, b],
+        [x + 0.85, y - 1],
       ],
-      4,
-      bone,
-      0.95,
-    );
-    p.line(
-      [
-        [x + dx + 1, -115],
-        [x + 0.2, -75],
-        [x + 0.9, y],
-      ],
-      1,
+      0.85,
       p.paper,
-      0.67,
+      0.57,
     );
-    p.dot(x - 1, -75, 3.2, 5, bone, 1, 0.07);
-    p.dot(x - 1, -77, 1.6, 1.2, p.paper, 0.62);
-    for (let i = 0; i < 19; i++)
-      p.line(
-        [
-          [x - 1.7, -68 + 3 * i],
-          [x + 0.9, -69 + 3 * i],
-        ],
-        0.62,
-        p.ink,
-        0.48,
-      );
+    p.dot(a, b, 3.06, 4.5, bone, 1, 0.09);
+    p.flick(a - 2, b + 1, 4, -2, -1, 1, p.paper, 0.61);
+    for (let j = 0; j < 15; j++) {
+      const u = p.range(0.11, 0.93),
+        tx = lerp(a, x, u),
+        ty = lerp(b, y, u);
+      p.flick(tx - 1.72, ty, 2.6, -0.28, 0.35, p.range(0.38, 0.96), p.ink, 0.45);
+    }
     for (const [u, v] of [
-      [-17, 5],
-      [18, -5],
-      [27, 2],
-      [21, 12],
+      [-14, 4],
+      [17, -4],
+      [26, 2],
+      [16, 8],
     ]) {
-      p.flick(x, y - 4, u, v + 5, -3, 3.4, bone, 1);
+      const tx = x + u,
+        ty = y + v * (i ? 1 : 0.72);
       p.line(
         [
           [x, y - 3],
-          [x + u * 0.34, y + v * 0.44 - 2],
-          [x + u, y + v],
+          [x + u * 0.31, y + v * 0.31 - 0.56],
+          [tx - 2, ty],
+          [tx, ty + 1],
         ],
-        1.4,
+        1.42,
         bone,
-        0.98,
+        0.97,
       );
+      p.flick(x, y - 2, u, v + 2, -Math.sign(u) * 2.1, 2.1, bone, 0.95);
+      p.dot(x + u * 0.35, y + v * 0.35, 1.5, 0.95, bone, 0.81);
     }
-  }
-  function feather(x: number, y: number, dx: number, dy: number, w: number, shade: Paint, k: number) {
-    const l = Math.hypot(dx, dy),
-      a = Math.atan2(dy, dx);
+  });
+}
+
+// 白羽不勾整圈，以羽片下面的一笔淡墨分层。飞羽的分锋顺羽轴收束。
+function standingCrane(p: Ink, wing: Ink, flights: Ink) {
+  const c = p.c;
+  const grey = p.dark ? '#777f7f' : '#ae9a84';
+  const silver = p.dark ? '#bfc7c4' : '#f6ede1';
+  function feather(p: Ink, x: number, y: number, dx: number, dy: number, w: number, black = false) {
+    const c = p.c;
+    const l = Math.hypot(dx, dy);
     c.save();
     c.translate(x, y);
-    c.rotate(a);
-    const bend = w * 0.66;
+    c.rotate(Math.atan2(dy, dx));
+    const bend = p.range(0.065, 0.19) * l;
+    const g = c.createLinearGradient(l * 0.24, -w * 0.7, l * 0.74, w * 0.58);
+    if (black) {
+      g.addColorStop(0, p.dark ? '#555e60' : '#514e48');
+      g.addColorStop(0.55, p.dark ? '#20272b' : '#222222');
+      g.addColorStop(1, p.dark ? '#475054' : '#373635');
+    } else {
+      g.addColorStop(0, p.paper + '00');
+      g.addColorStop(0.57, p.paper);
+      g.addColorStop(1, silver);
+    }
     c.beginPath();
     c.moveTo(0, 0);
-    c.bezierCurveTo(0.25 * l, -w * 0.88, 0.79 * l, -w * 0.89, l, -bend);
-    c.bezierCurveTo(0.72 * l, w * 0.34, 0.31 * l, w * 0.98, 0, 0);
-    p.wash(shade, 0.94);
-    c.strokeStyle = grey;
-    c.lineWidth = 0.76;
-    c.globalAlpha = k > 10 ? 0.24 : 0.59;
-    c.stroke();
-    p.flick(0, 0, l * 0.94, -bend * 0.85, w * 0.6, 0.85, p.paper, 0.32);
-    if (k > 10)
-      for (let i = 0; i < 9; i++) {
+    c.bezierCurveTo(l * 0.29, bend - w * 0.53, l * 0.76, bend - w * 0.88, l, 0);
+    c.bezierCurveTo(l * (black ? 0.72 : 1.02), bend + w * 0.25, l * 0.38, bend + w * 0.41, 0, 0);
+    p.wash(g, black ? 0.99 : p.range(0.66, 0.93));
+    if (black) {
+      p.flick(l * 0.16, bend * 0.51, l * 0.81, -bend * 0.49, bend * 0.71, 0.86, p.paper, 0.24);
+      for (let i = 0; i < 23; i++) {
+        const t = p.range(0.39, 0.87);
         p.flick(
-          l * 0.32,
-          0,
-          l * p.range(0.48, 0.75),
-          p.range(-w * 0.83, w * 0.22),
-          w * 0.22,
-          p.range(0.41, 2.3),
-          black,
-          0.78,
+          l * t,
+          bend * 3 * t * (1 - t) + p.range(-0.3, 0.24) * w,
+          l * (1 - t) * p.range(0.68, 1.18),
+          -bend * 2 * t * (1 - t) + p.range(-0.25, 0.18) * w,
+          p.range(-0.5, 1.7),
+          p.range(0.4, 1.8),
+          i % 6 ? p.ink : p.paper,
+          i % 6 ? 0.46 : 0.19,
         );
       }
-    for (let j = 0; j < k; j++) {
-      const t = p.range(0.24, 0.83);
+    } else {
       p.flick(
-        l * t,
-        -bend * t * t,
-        w * p.range(0.26, 0.78),
-        w * p.range(0.25, 0.55),
-        1,
-        0.68,
-        j % 3 ? p.paper : p.ink,
-        0.24,
+        l * 0.62,
+        bend * 0.67 - w * 0.41,
+        l * 0.38,
+        -bend * 0.67 + w * 0.41,
+        -w * 0.24,
+        p.range(0.55, 1.63),
+        grey,
+        p.range(0.18, 0.61),
       );
+      for (let j = 0; j < 4; j++)
+        p.flick(
+          l * 0.69,
+          bend * 0.62,
+          l * p.range(0.13, 0.35),
+          p.range(-0.2, 0.23) * w - bend * 0.57,
+          1,
+          0.68,
+          grey,
+          0.17,
+        );
     }
     c.restore();
   }
   const white = c.createLinearGradient(254, -204, 287, -123);
   white.addColorStop(0, p.paper);
-  white.addColorStop(0.55, p.dark ? '#c6ccc7' : '#f5eee4');
+  white.addColorStop(0.58, silver);
   white.addColorStop(1, grey);
-  for (let i = 0; i < 2; i++) {
-    const x = 266 + i * 13,
-      y = -111 + i * 3;
-    p.flick(x + 8, y - 42, -11, 56, 5, 21, grey, 0.96);
-    for (let j = 0; j < 9; j++)
-      p.flick(x + p.range(-4, 11), y - 34, p.range(-13, -2), p.range(32, 55), 3, 5, p.paper, 0.9);
+  // 短尾和折入翼后的白色初级飞羽
+  for (let i = 0; i < 6; i++) feather(p, 247, -157, -85 + i * 4, 26 + i * 5, 16);
+  for (const x of [262, 277]) {
+    p.flick(x + 7, -152, -9, 59, 6, 21, grey, 0.97);
+    p.flick(x + 7, -137, -9, 40, 3, 16, silver, 0.98);
+    for (let i = 0; i < 30; i++)
+      p.flick(
+        x + p.range(-1, 12),
+        -134,
+        p.range(-11, -4),
+        p.range(27, 39),
+        2,
+        2.1,
+        i % 5 ? silver : grey,
+        0.67,
+      );
   }
   c.beginPath();
-  c.moveTo(333, -216);
-  c.bezierCurveTo(346, -188, 322, -148, 286, -129);
-  c.bezierCurveTo(262, -116, 226, -127, 208, -156);
-  c.bezierCurveTo(225, -185, 267, -203, 302, -201);
-  c.quadraticCurveTo(319, -200, 321, -220);
+  c.moveTo(334, -207);
+  c.bezierCurveTo(348, -167, 311, -129, 278, -120);
+  c.bezierCurveTo(252, -113, 213, -132, 200, -158);
+  c.bezierCurveTo(219, -183, 264, -204, 300, -199);
+  c.quadraticCurveTo(317, -197, 323, -212);
   p.wash(white, 1);
-  c.globalAlpha = 0.55;
-  c.strokeStyle = grey;
-  c.lineWidth = 1.3;
-  c.stroke();
-  for (let j = 0; j < 26; j++) {
-    const x = p.range(276, 332),
-      y = -192 + (329 - x) * 0.48;
-    p.flick(x, y, p.range(-26, -7), p.range(17, 36), -5, p.range(2, 6), j % 5 ? p.paper : grey, 0.63);
-  }
-  // 黑色飞羽下垂，白色覆羽按肩胛到翼缘逐排搭接。
-  for (let j = 0; j < 13; j++) {
-    const t = j / 12;
-    const x = 218 + t * 55,
-      y = -168 + 35 * t;
-    feather(
+  p.flick(204, -160, 104, -39, -21, 1.2, grey, 0.57);
+  p.flick(334, -201, -43, 76, -23, 1.45, grey, 0.55);
+  for (let j = 0; j < 86; j++) {
+    const x = p.range(275, 333),
+      y = -188 + (330 - x) * 0.65;
+    p.flick(
       x,
       y,
-      -58 + 32 * t + p.range(-9, 7),
-      31 + 50 * Math.sin(t * PI) + p.range(-8, 6),
-      p.range(12, 21),
-      black,
-      14,
+      p.range(-23, -5),
+      p.range(16, 32),
+      -4,
+      p.range(0.8, 4),
+      j % 6 ? p.paper : grey,
+      p.range(0.14, 0.62),
     );
   }
-  for (let row = 0; row < 4; row++)
-    for (let j = 0; j < 9 - row; j++) {
-      const t = j / (8 - row);
-      const x = 259 + 60 * t - row * 4,
-        y = -177 - 9 * t - row * 4;
-      const dx = -59 + 29 * t + row * 7,
-        dy = (19 + 30 * Math.sin(t * PI * 0.75)) * (1 - row * 0.19);
-      feather(
-        x,
-        y,
-        dx + p.range(-6, 3),
-        dy + p.range(-6, 4),
-        p.range(10, 16) - row,
-        row === 0 ? (p.dark ? '#b8bdb7' : '#efe4d6') : p.paper,
-        6,
-      );
-    }
-  p.soft(282, -185, 36, 14, p.paper, 0.94, -0.25);
+  // 次级及延长的三级飞羽下垂，最长的几支落在跗关节后方。
+  for (const [x, y, u, v, w] of [
+    [265, -154, 222, -89, 21],
+    [252, -159, 205, -77, 20],
+    [243, -164, 189, -82, 18],
+    [237, -164, 179, -69, 21],
+    [232, -169, 167, -89, 19],
+    [225, -169, 173, -82, 18],
+    [219, -168, 156, -88, 20],
+    [227, -168, 154, -100, 19],
+    [224, -169, 160, -117, 17],
+    [224, -172, 164, -132, 13],
+    [245, -168, 204, -97, 18],
+    [261, -163, 235, -104, 14],
+  ])
+    feather(flights, x, y, u - x, v - y, w, true);
+  // 外缘大覆羽、较短的中覆羽、肩羽三组，基部以湿笔融为一体。
+  const top = wing.c;
+  top.beginPath();
+  top.moveTo(208, -158);
+  top.bezierCurveTo(219, -183, 264, -204, 300, -199);
+  top.quadraticCurveTo(324, -192, 295, -160);
+  top.quadraticCurveTo(239, -141, 208, -158);
+  wing.wash(silver, 1);
+  wing.flick(204, -156, 96, -42, -18, 1.6, grey, 0.52);
+  for (const [x, y, u, v, w] of [
+    [270, -173, 209, -136, 20],
+    [277, -170, 222, -125, 17],
+    [281, -167, 236, -130, 20],
+    [292, -170, 252, -132, 16],
+    [307, -177, 264, -131, 19],
+    [311, -177, 280, -141, 16],
+    [257, -177, 196, -150, 14],
+    [281, -184, 219, -149, 18],
+    [275, -181, 241, -145, 13],
+    [301, -186, 255, -147, 16],
+    [312, -187, 273, -149, 13],
+    [308, -184, 289, -154, 14],
+    [266, -189, 208, -159, 11],
+    [281, -194, 228, -162, 17],
+    [299, -194, 245, -160, 13],
+    [310, -190, 264, -163, 12],
+    [314, -187, 285, -164, 10],
+  ])
+    feather(wing, x, y, u - x, v - y, w);
+  wing.soft(280, -181, 44, 17, p.paper, 0.86, -0.26);
+  for (let j = 0; j < 34; j++) {
+    const x = p.range(230, 309);
+    wing.flick(
+      x,
+      -191 + (290 - x) * 0.24,
+      p.range(-21, -9),
+      p.range(6, 16),
+      2,
+      p.range(0.44, 1.17),
+      grey,
+      p.range(0.1, 0.37),
+    );
+  }
 }
 
-function craneHead(p: Ink) {
+function craneHead(p: Ink, pose: ReturnType<typeof standingPose>) {
   const c = p.c,
-    dark = '#212226',
-    red = '#b33925';
-  c.beginPath();
-  c.moveTo(306, -200);
-  c.bezierCurveTo(348, -216, 275, -251, 321, -271);
-  c.quadraticCurveTo(330, -273, 330, -266);
-  c.bezierCurveTo(294, -241, 346, -237, 335, -186);
-  c.quadraticCurveTo(324, -205, 306, -200);
-  p.wash(p.paper, 1);
-  c.globalAlpha = 0.5;
-  c.strokeStyle = p.bark;
-  c.lineWidth = 1.22;
-  c.stroke();
-  c.beginPath();
-  c.moveTo(315, -199);
-  c.bezierCurveTo(342, -224, 286, -242, 318, -263);
-  c.quadraticCurveTo(323, -273, 332, -268);
-  c.quadraticCurveTo(332, -263, 323, -258);
-  c.bezierCurveTo(299, -241, 342, -228, 327, -204);
-  p.wash(dark, 1);
-  for (let j = 0; j < 15; j++)
-    p.flick(325 + p.range(-4, 5), -224, p.range(-12, 4), p.range(15, 28), -5, 1.8, dark, 0.67);
-  p.flick(307, -256, 23, -14, -8, 6, red, 1);
-  p.dot(325, -266, 2.24, 2.12, '#c58b4b', 0.94);
-  p.dot(325.5, -266, 1.42, 1.4, dark, 1);
-  p.dot(326, -266.6, 0.48, 0.48, p.paper, 1);
-  p.line(
-    [
-      [329, -267],
-      [365, -282],
-      [329, -262],
-    ],
-    1.15,
-    p.bark,
-    0.94,
-  );
-  p.wash('#a27a46', 1);
-  p.line(
-    [
-      [330, -265],
-      [364, -282],
-    ],
-    1,
-    dark,
-    0.97,
-  );
+    [x, y] = pose.head,
+    [a, b] = pose.nape;
+  const dark = '#222326',
+    grey = p.dark ? '#8d9696' : '#b2a188';
+  // 以连续脊线展开颈背和喉侧。回首时颈弓向后倾，喙绕过肩峰再藏进覆羽。
+  const { back, nest, facing } = pose;
+  const raw = spine([
+    [319, -190, 29],
+    [326 - 5 * nest, -214, 19],
+    [319 + 8 * back - 13 * nest, -231 - 7 * back + 7 * nest, 15],
+    [a, b, 13],
+    [x, y, 12],
+  ]);
+  const axis = raw.map(([x, y, w], i) => {
+    const d = Math.min(4, i, raw.length - 1 - i);
+    const q = raw[i - d],
+      r = raw[i + d];
+    return [(q[0] + 2 * x + r[0]) * 0.25, (q[1] + 2 * y + r[1]) * 0.25, w];
+  });
+  const sides = axis.map(([u, v, w], i) => {
+    const q = axis[Math.max(0, i - 1)],
+      r = axis[Math.min(axis.length - 1, i + 1)];
+    const d = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1;
+    return (f: number): Point => [u + ((q[1] - r[1]) * w * f) / d, v + ((r[0] - q[0]) * w * f) / d];
+  });
+  const ribbon = (lo: number, hi: number, color: Paint, alpha: number) => {
+    c.beginPath();
+    for (const at of sides) c.lineTo(...at(lo));
+    for (let i = sides.length - 1; i >= 0; i--) c.lineTo(...sides[i](hi));
+    p.wash(color, alpha);
+  };
+  const tone = c.createLinearGradient(0, -225, 0, -190);
+  tone.addColorStop(0, p.paper);
+  tone.addColorStop(1, p.paper + '00');
+  ribbon(-0.52, 0.53, tone, 1);
+  ribbon(-0.52, -0.455, grey, 0.4);
+  const black = c.createLinearGradient(310, -255, 329, -194);
+  black.addColorStop(0, dark);
+  black.addColorStop(0.75, p.dark ? '#374145' : '#393731');
+  black.addColorStop(1, grey + '00');
+  ribbon(-0.215, 0.43, black, 1);
+  for (let j = 0; j < 30; j++) {
+    const i = 2 + (j % (sides.length - 3));
+    const edge = j % 2 ? 0.41 : -0.2;
+    const q = sides[i](edge),
+      r = sides[Math.max(0, i - 5)](edge + 0.05 * Math.sin(j));
+    p.flick(...q, r[0] - q[0], r[1] - q[1], 0.42, 0.83, j % 3 ? dark : p.paper, 0.38);
+  }
+  for (let j = 0; j < 27; j++) {
+    const dx = p.range(-5, 5);
+    p.flick(
+      326 - 5 * nest + dx,
+      -218,
+      p.range(-13, 0),
+      p.range(10, 23),
+      -4,
+      p.range(0.6, 1.7),
+      j % 7 ? dark : p.paper,
+      p.range(0.21, 0.53),
+    );
+  }
+  c.save();
+  c.translate(x, y);
+  c.rotate(pose.tilt * facing);
+  p.dot(-1.2 * facing, -0.1, 10.2 + 2 * facing * facing, 7, dark, 0.99, -0.41 * facing);
+  p.flick(-15 * facing, 7, 20 * facing, -14, -7 * facing, 3.7, p.paper, 0.91 * Math.abs(facing));
+  for (let i = 0; i < 12; i++)
+    p.flick(
+      (-12 + p.range(-1, 1)) * facing,
+      0.8 + p.range(-0.7, 1),
+      p.range(12, 18) * facing,
+      -7,
+      -4 * facing,
+      p.range(1, 4),
+      i % 4 ? '#b33423' : '#8a2c24',
+      0.57,
+    );
+  p.dot(-4 * facing, -5, 6, 2.2, '#ac3020', 0.93, -0.27 * facing);
+  const tip: Point = [45 * facing, 10 - 29 * facing * facing];
+  p.line([[8 * facing - 2, -3], tip, [9 * facing + 2, 1]], 0.86, p.bark, 1);
+  p.wash('#ad8755', 1);
+  p.line([[8 * facing, -1], tip], 0.92, dark, 0.92);
+  const open = 1 - 0.96 * pose.blink;
+  const eye = 4 * facing + 4 * (1 - facing * facing);
+  p.dot(eye, -2, 2, 1.87 * open, '#b28448', 1);
+  p.dot(eye + 0.3, -2, 1.36, 1.41 * open, dark, 1);
+  p.dot(eye + 0.7, -2.5, 0.47, 0.47 * open, p.paper, open);
+  c.restore();
 }
 
-function flyingCrane(p: Ink) {
-  const c = p.c;
-  const shade = p.dark ? '#b4bcb5' : '#c7b9a9';
-  for (let j = 0; j < 2; j++) {
-    const y = 10 + j * 4;
+// 两翼沿肩肘腕轴布羽。近翼盖过背部，远翼根由胸背遮住。
+export function flyingCrane(c: Context, dark: boolean, t: number) {
+  const p = new Ink(c, dark, 'flight');
+  const pose = flightPose(t);
+  const shade = dark ? '#a8b6b3' : '#bcac99',
+    ink = dark ? '#515d61' : '#342f2e';
+  c.save();
+  c.translate(0, pose.lift);
+  c.rotate(pose.pitch);
+  function wing({ shoulder, elbow, wrist, finger }: typeof pose.near, near: boolean) {
+    const pale = near ? (dark ? p.paper : '#f6ecde') : dark ? '#aebbb7' : '#e5d9c9';
+    const chord = (q: Point, d: number): Point => [q[0] + d, q[1] + (near ? 1 : -1) * d * 0.12];
+    const mid = (a: Point, b: Point, u: number): Point => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+    // 次级飞羽沿尺骨生出，白色初级飞羽随腕部折转、末端分指。
+    const fan = (q: Point, v: Point, w: number, color: string, a: number) => {
+      p.flick(...q, v[0] - q[0], v[1] - q[1], near ? -0.96 : 0.96, w, color, a);
+    };
+    const joint = mid(shoulder, elbow, 0.45);
+    c.beginPath();
+    c.moveTo(...shoulder);
+    c.lineTo(...elbow);
+    c.lineTo(...wrist);
+    c.lineTo(...mid(wrist, finger, 0.72));
+    c.lineTo(...chord(mid(wrist, finger, 0.49), 12));
+    c.lineTo(...chord(wrist, 17));
+    c.lineTo(...chord(elbow, 13));
+    c.lineTo(...chord(shoulder, 10));
+    c.closePath();
+    p.wash(shade, 0.83);
+    for (let j = 0; j < 12; j++) {
+      const u = j / 11;
+      const q = u < 0.4 ? mid(joint, elbow, u / 0.4) : mid(elbow, wrist, (u - 0.4) / 0.6);
+      const end = chord(q, 13 + 5 * u + Math.sin(PI * u) * 1.2);
+      fan(q, end, 6, ink, near ? 0.93 : 0.77);
+      p.dot(end[0] - 1.4, end[1], 1.42, 1.16, ink, 0.87);
+      fan(q, mid(q, end, 0.64), 5.3, pale, 0.98);
+    }
+    for (let j = 8; j >= 0; j--) {
+      const u = j / 8,
+        base = mid(wrist, finger, 0.32 - u * 0.29);
+      const v = chord(mid(wrist, finger, 1.14 - u ** 1.72 * 1.1), u * 21 - 5);
+      fan(base, v, 4.3, shade, 0.96);
+      fan(base, v, 3.7, pale, 0.97);
+    }
+    c.beginPath();
+    c.moveTo(...chord(shoulder, -2));
+    c.quadraticCurveTo(...elbow, ...chord(wrist, -1));
+    c.lineTo(...mid(wrist, finger, 0.68));
+    c.lineTo(...chord(wrist, 11));
+    c.quadraticCurveTo(...chord(elbow, 9), ...chord(shoulder, 8));
+    p.wash(pale, 0.99);
+    p.line([shoulder, elbow, wrist, mid(wrist, finger, 0.76)], 0.64, shade, 0.82);
+    for (let j = 1; j < 8; j++) {
+      const q = mid(elbow, wrist, j / 8);
+      fan(q, chord(q, 12), 2.9, pale, 0.8);
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    const y = i * 3.4;
     p.line(
       [
-        [9, 5],
-        [28, y],
-        [46, 15 + j * 5],
+        [7, 1],
+        [26, y * 0.62],
+        [47, y],
       ],
-      1,
-      p.dark ? p.paper : p.ink,
-      0.77,
+      0.99,
+      dark ? shade : ink,
+      0.83,
     );
+    p.flick(46, y, 5, 1, 0.36, 0.95, shade, 1);
   }
-  for (let side = 0; side < 2; side++) {
-    c.save();
-    c.scale(side ? 1 : -0.89, side ? 1 : 0.58);
-    c.rotate(side ? 0 : 0.82);
-    for (let i = 0; i < 11; i++) {
-      const t = i / 10;
-      const reach = 38 - 24 * t + 10 * Math.sin(PI * t);
-      p.flick(-3 + i, 1, reach, -46 + t * 42, 5, 7.3, shade, 0.98);
-      p.flick(6, 0, reach * 0.84, -40 + t * 34, 4, 6, i > 5 ? p.ink : p.paper, 0.77);
-      p.flick(-3, 1, reach * 0.82, -30 + 20 * t, 2, 8.2, p.paper, 0.88);
-    }
-    c.restore();
-  }
-  p.dot(0, 1, 19, 6, shade, 0.99, 0.34);
-  p.flick(-21, -9, 37, 12, -4, 7, p.paper, 0.95);
+  wing(pose.far, false);
+  for (let i = 0; i < 5; i++) p.flick(7, 0, 15, i * 1.8 - 4, 1, 4.8, i % 2 ? shade : p.paper, 0.92);
+  p.dot(0, 1, 16.8, 6.2, shade, 1, 0.02);
+  p.flick(-19, -1, 37, 2, -4, 8, p.paper, 0.97);
   p.line(
     [
-      [-10, -3],
-      [-21, -10],
-      [-31, -13],
-      [-38, -18],
+      [-10, 1],
+      [-25, -1],
+      [-39, -2],
     ],
-    3,
+    3.2,
     shade,
     1,
   );
   p.line(
     [
-      [-25, -12],
-      [-37, -19],
-      [-41, -19],
+      [-17, -1],
+      [-30, -2],
+      [-42, -3],
     ],
-    2.34,
-    p.ink,
-    0.84,
+    2.8,
+    p.paper,
+    1,
   );
-  p.dot(-39, -20, 2.6, 1.27, '#a6311c', 1, 0.24);
+  p.flick(-26, 0.34, 17, 3.6, 0.15, 1.72, shade, 0.98);
   p.line(
     [
-      [-40, -19],
-      [-54, -22],
+      [-24, 0.14],
+      [-32, -0.5],
+      [-41, -2],
     ],
-    1.1,
-    p.bark,
+    2.55,
+    dark ? '#586364' : ink,
     0.95,
   );
+  p.dot(-41, -2.1, 3.82, 2.28, ink, 1);
+  p.dot(-40, -4, 2.48, 0.97, '#b6321e', 1, 0.1);
+  p.flick(-43, -2, -13, -0.25, 0.1, 1.83, p.bark, 1);
+  wing(pose.near, true);
+  c.restore();
 }
 
 // 多重山脊在不同高度化入纸色。用短皴线与点苔压出峰顶，谷口留空。
@@ -919,7 +1168,12 @@ function ranges(p: Ink, w: number, h: number) {
       const t = i / n;
       let rise = 0;
       for (const [center, span, height] of peaks)
-        rise += height * Math.exp(-(((t - center) / span) ** 2));
+        if (id === 4) {
+          const u = (t - center) / span;
+          // 右群峰以陡壁临谷，缓坡接后岭，错开轮廓相近的山头。
+          const hill = height * Math.exp(-(Math.abs(u * (u < 0 ? 1.04 : 0.84)) ** 2.8));
+          rise = Math.max(rise, hill);
+        } else rise += height * Math.exp(-(((t - center) / span) ** 2));
       const f =
         (noise(t * 19, 2, id) - 0.5) * 29 +
         (noise(t * 87, 4, id) - 0.5) * 12 +
@@ -959,9 +1213,47 @@ function ranges(p: Ink, w: number, h: number) {
           strength * 0.21 * (1 - a),
         );
       }
+      if (id === 4 && v < h * 0.87) {
+        const seam = noise(x / (s * 31), v / (s * 54), 18);
+        const grain = noise(x * 2, v, 77);
+        const run = Math.min(d * 0.54, s * 148) * (0.24 + 0.72 * grain),
+          dx = run * (0.12 - seam * 0.41) + s * (grain - 0.54) * 24;
+        const joint: Point = [x + dx * 0.37 - 4 * s, v + run * 0.41];
+        p.flick(
+          x,
+          v,
+          dx,
+          run,
+          (grain - 0.54) * s * 24,
+          s * (3 + t * 7),
+          seam > 0.48 ? p.ink : p.paper,
+          (p.dark ? 0.085 : 0.115) * t,
+        );
+        if (t > 0.48 && grain > 0.74) {
+          const end: Point = [x + dx - 13 * s, v + run];
+          p.line([[x, v + 3 * s], joint, [joint[0] + s * 4, joint[1] + s * 6]], s * 1.1, color, 0.29);
+          p.flick(...joint, end[0] - joint[0], end[1] - joint[1], -4 * s, 5 * s, p.ink, 0.16);
+          p.soft(x + dx - 8 * s, v + run, s * 16, s * 35, p.paper, 0.06, 0.34);
+        }
+        if (t > 0.56 && noise(x / s, 0.5, 89) > 0.84) {
+          const height = s * (8 + 11 * seam);
+          p.line(
+            [
+              [x, v + 2],
+              [x - 1, v - height * 0.56],
+              [x + 3, v - height],
+            ],
+            s * 1.25,
+            color,
+            0.84,
+          );
+          p.dot(x + 3, v - height, height * 0.55, 2 * s, color, 0.89, -0.13);
+          p.dot(x - 3, v - height * 0.66, height * 0.53, 1.8 * s, color, 0.71, 0.17);
+        }
+      }
       if (id < 3 || v > h * y - 24 * s) continue;
-      p.flick(x, v, -d * 0.17, d * p.range(0.43, 0.9), -12 * s, 4 * s, p.paper, 0.07 * t);
-      if (t > 0.5) {
+      p.flick(x, v, -d * 0.17, d * p.range(0.32, 0.7), -12 * s, 4 * s, p.paper, 0.048 * t);
+      if (t > 0.5 && (id !== 4 || noise(x, v, 19) > 0.38)) {
         const r = p.range(0.8, 2.9) * s;
         p.dot(x, v - r, r * 2, r, color, strength * 0.85);
         p.dot(x + 3 * s, v - r * 2, r * 1.1, r * 0.7, color, strength * 0.91);
@@ -997,12 +1289,24 @@ function ranges(p: Ink, w: number, h: number) {
     [0.56, 0.056, 54],
     [0.86, 0.12, 67],
   ]);
-  ridge(4, 0.93, 81, 0.54, [
-    [0.79, 0.068, 72],
-    [0.85, 0.031, 146],
-    [0.93, 0.047, 202],
-    [1, 0.036, 181],
+  // 在层与层之间提白，雾后才落下一重山。透明模式下此处透出宿主底色。
+  function valley(x: number, y: number, rx: number, ry: number, angle: number) {
+    c.save();
+    c.globalCompositeOperation = 'destination-out';
+    p.soft(x * w, y * h, rx * w, ry * h, p.paper, 0.92, angle);
+    c.restore();
+  }
+  valley(0.69, 0.815, 0.33, 0.085, -0.09);
+  valley(0.37, 0.876, 0.19, 0.052, 0.08);
+  ridge(4, 0.93, 81, 0.49, [
+    [0.797, 0.085, 86],
+    [0.848, 0.038, 154],
+    [0.894, 0.047, 128],
+    [0.937, 0.04, 206],
+    [0.986, 0.044, 176],
   ]);
+  valley(0.873, 0.892, 0.27, 0.108, -0.17);
+  valley(0.53, 0.95, 0.34, 0.12, 0.095);
   ridge(5, 1.055, 52, 0.14, [
     [0.57, 0.12, 89],
     [0.81, 0.067, 69],
@@ -1020,7 +1324,7 @@ export function cloud(dark: boolean) {
       const x = i / 600,
         y = j / 112;
       const shift = (noise(x * 7, 0, 45) - 0.5) * 0.31 + (noise(x * 24, y * 5, 14) - 0.5) * 0.14;
-      const m = (y - 0.5 - shift) * 4.6;
+      const m = (y - 0.5 - shift) * (3.6 + 2.1 * noise(x * 11, 0, 97));
       const f =
         noise(x * 13, y * 6, 35) * 0.61 +
         noise(x * 52, y * 22, 7) * 0.27 +
@@ -1039,31 +1343,58 @@ export function paintPineCrane(c: Context, w: number, h: number, dark: boolean) 
   const foot = h - lerp(273, 165, crop) * s;
   const horizon = Math.max(w, 1530 * s);
   ranges(new Ink(c, dark, 'cloud-peaks'), horizon, h);
-  if (horizon * 0.667 - 56 * s < w) {
-    c.save();
-    c.translate(horizon * 0.667, h * (h <= 480 ? 0.767 : 0.657));
-    c.scale(s, s);
-    flyingCrane(new Ink(c, dark, 'flight'));
-    c.restore();
-  }
   c.save();
   c.translate(0, foot);
   c.scale(s, s);
   cliff(new Ink(c, dark, 'cliff'));
   c.save();
   c.translate(0, -651);
-  pine(new Ink(c, dark, 'old-pine'), 651);
+  const tree = new Ink(c, dark, 'old-pine');
+  pine(tree, 651);
   c.restore();
-  standingCrane(new Ink(c, dark, 'white-crane'));
+  legs(new Ink(c, dark, 'white-crane'));
   c.restore();
-  return { s, foot, horizon };
+  return { s, foot, horizon, tips: tree.tips.filter((q) => q.x * s < w + 40) };
 }
 
-export function glance(c: Context, dark: boolean, angle: number) {
+// 羽丝缓存与肩颈共用呼吸位移，脚部始终留在静态底稿上。
+export function plumage(dark: boolean) {
+  const layer = (name: string) => {
+    const c = surface(null, { W: 230, H: 182, dpr: 2.5 }).getContext('2d')!;
+    c.translate(-138, 220);
+    return new Ink(c, dark, name);
+  };
+  const body = layer('white-crane'),
+    wing = layer('scapulars'),
+    flights = layer('secondaries');
+  standingCrane(body, wing, flights);
+  return { body: body.c.canvas, wing: wing.c.canvas, flights: flights.c.canvas };
+}
+
+export function glance(
+  c: Context,
+  dark: boolean,
+  layers: ReturnType<typeof plumage>,
+  t: number,
+  sinceTouch: number,
+) {
+  const pose = standingPose(t, sinceTouch);
   c.save();
-  c.translate(324, -203);
-  c.rotate(angle);
-  c.translate(-324, 203);
-  craneHead(new Ink(c, dark, 'crown'));
+  c.translate(0, pose.inhale);
+  c.globalAlpha = 1;
+  c.drawImage(layers.body, 138, -220, 230, 182);
+  craneHead(new Ink(c, dark, 'crown'), pose);
+  // 近翼随肩关节打开，外段有惯性。让覆羽真正挡住喙，不裁切鹤首。
+  c.globalAlpha = 1;
+  c.translate(307, -179 - 4 * pose.wing);
+  c.rotate(0.19 * pose.wing);
+  c.translate(-307, 179);
+  c.save();
+  c.translate(245, -161);
+  c.rotate(0.105 * pose.flightLift);
+  c.translate(-245, 161);
+  c.drawImage(layers.flights, 138, -220, 230, 182);
+  c.restore();
+  c.drawImage(layers.wing, 138, -220, 230, 182);
   c.restore();
 }
