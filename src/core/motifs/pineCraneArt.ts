@@ -611,16 +611,18 @@ function standingCrane(p: Ink, wing: Ink, flights: Ink) {
 function craneHead(p: Ink, pose: ReturnType<typeof standingPose>) {
   const c = p.c,
     [x, y] = pose.head,
-    [a, b] = pose.nape;
+    [a, b] = pose.nape,
+    [m1x, m1y] = pose.mid1,
+    [m2x, m2y] = pose.mid2;
   const dark = '#222326',
     grey = p.dark ? '#8d9696' : '#b2a188';
-  // 以连续脊线展开颈背和喉侧。回首时颈弓向后倾，喙绕过肩峰再藏进覆羽。
-  const { back, nest, facing } = pose;
+  // 以连续脊线展开颈背和喉侧。扭颈时黑喉与白项随朝向(facing)绕颈柱连贯翻转，保证左右来回一致。
+  const { back, nest, facing, front } = pose;
   const raw = spine([
-    [319, -190, 29],
-    [326 - 5 * nest, -214, 19],
-    [319 + 8 * back - 13 * nest, -231 - 7 * back + 7 * nest, 15],
-    [a, b, 13],
+    [319, -190, 29 + 1.5 * nest],
+    [m1x, m1y, 19 + 1.5 * nest],
+    [m2x, m2y, 15 + 1.2 * nest],
+    [a, b, 13 + 0.8 * nest],
     [x, y, 12],
   ]);
   const axis = raw.map(([x, y, w], i) => {
@@ -641,19 +643,29 @@ function craneHead(p: Ink, pose: ReturnType<typeof standingPose>) {
     for (let i = sides.length - 1; i >= 0; i--) c.lineTo(...sides[i](hi));
     p.wash(color, alpha);
   };
-  const tone = c.createLinearGradient(0, -225, 0, -190);
+  const tone = c.createLinearGradient(0, -225 + 6 * nest, 0, -190);
   tone.addColorStop(0, p.paper);
   tone.addColorStop(1, p.paper + '00');
   ribbon(-0.52, 0.53, tone, 1);
-  ribbon(-0.52, -0.455, grey, 0.4);
-  const black = c.createLinearGradient(310, -255, 329, -194);
+  // 白项外缘淡墨勾边随转颈在左/右项背之间平滑过渡
+  const leftRim = 0.5 * (1 + facing);
+  const rightRim = 0.5 * (1 - facing);
+  if (leftRim > 0.02) ribbon(-0.52, -0.455, grey, 0.4 * leftRim);
+  if (rightRim > 0.02) ribbon(0.455, 0.52, grey, 0.4 * rightRim);
+  // 黑颈羽带中心随 facing 在 [-0.215,0.43] <-> [-0.43,0.215] 对称滚转，正面(facing=0)居中对称；
+  // 渐变起点在静立时严格保持 (310,-255)，扭颈/埋羽时跟随头颈延展。
+  const track = Math.max(back, nest);
+  const black = c.createLinearGradient(lerp(310, x, track), lerp(-255, y, track), 329 - 6 * nest, -194);
   black.addColorStop(0, dark);
   black.addColorStop(0.75, p.dark ? '#374145' : '#393731');
   black.addColorStop(1, grey + '00');
-  ribbon(-0.215, 0.43, black, 1);
+  const bandCenter = 0.1075 * facing;
+  const bandLo = bandCenter - 0.3225;
+  const bandHi = bandCenter + 0.3225;
+  ribbon(bandLo, bandHi, black, 1);
   for (let j = 0; j < 30; j++) {
     const i = 2 + (j % (sides.length - 3));
-    const edge = j % 2 ? 0.41 : -0.2;
+    const edge = j % 2 ? bandHi - 0.02 : bandLo + 0.015;
     const q = sides[i](edge),
       r = sides[Math.max(0, i - 5)](edge + 0.05 * Math.sin(j));
     p.flick(...q, r[0] - q[0], r[1] - q[1], 0.42, 0.83, j % 3 ? dark : p.paper, 0.38);
@@ -661,8 +673,8 @@ function craneHead(p: Ink, pose: ReturnType<typeof standingPose>) {
   for (let j = 0; j < 27; j++) {
     const dx = p.range(-5, 5);
     p.flick(
-      326 - 5 * nest + dx,
-      -218,
+      m1x + dx,
+      m1y - 4,
       p.range(-13, 0),
       p.range(10, 23),
       -4,
@@ -674,29 +686,43 @@ function craneHead(p: Ink, pose: ReturnType<typeof standingPose>) {
   c.save();
   c.translate(x, y);
   c.rotate(pose.tilt * facing);
-  p.dot(-1.2 * facing, -0.1, 10.2 + 2 * facing * facing, 7, dark, 0.99, -0.41 * facing);
-  p.flick(-15 * facing, 7, 20 * facing, -14, -7 * facing, 3.7, p.paper, 0.91 * Math.abs(facing));
-  for (let i = 0; i < 12; i++)
-    p.flick(
-      (-12 + p.range(-1, 1)) * facing,
-      0.8 + p.range(-0.7, 1),
-      p.range(12, 18) * facing,
-      -7,
-      -4 * facing,
-      p.range(1, 4),
-      i % 4 ? '#b33423' : '#8a2c24',
-      0.57,
-    );
-  p.dot(-4 * facing, -5, 6, 2.2, '#ac3020', 0.93, -0.27 * facing);
-  const tip: Point = [45 * facing, 10 - 29 * facing * facing];
-  p.line([[8 * facing - 2, -3], tip, [9 * facing + 2, 1]], 0.86, p.bark, 1);
+  const f2 = front * front;
+  const absF = Math.abs(facing);
+  p.dot(-1.2 * facing, -0.1, 8.6 + 3.6 * facing * facing, 7, dark, 0.99, -0.41 * facing);
+  p.flick(-15 * facing, 7, 20 * facing, -14, -7 * facing, 3.7, p.paper, 0.91 * absF);
+  for (let i = 0; i < 12; i++) {
+    const ox = -12 + p.range(-1, 1);
+    const oy = 0.8 + p.range(-0.7, 1);
+    const len = p.range(12, 18);
+    const w = p.range(1, 4);
+    if (absF > 0.04)
+      p.flick(ox * facing, oy, len * facing, -7, -4 * facing, w, i % 4 ? '#b33423' : '#8a2c24', 0.57 * absF);
+  }
+  p.dot(-4 * facing, -5, 6 - 1.1 * f2, 2.2 + 0.45 * f2, '#ac3020', 0.93, -0.27 * facing);
+  // 3D 水平扫转长喙：静立 [45,-19]，经正面(facing=0)柔和透视收短至 [0,7.5]，左转完全镜像对称。
+  const tip: Point = [45 * facing, -19 * facing * facing + 7.5 * f2];
+  const uBase: Point = [6 * facing - 2.1 * f2, -3 + 1.5 * f2];
+  const lBase: Point = [11 * facing + 2.1 * f2, 1 - 2.5 * f2];
+  const open = 1 - 0.96 * pose.blink;
+  const drawEye = (side: number) => {
+    const ez = 4 * front + side * 5 * facing;
+    if (ez <= 0.1) return;
+    const vis = smooth(ez / 2.6);
+    const ex = 4 * facing - side * 4.5 * front;
+    const scaleX = Math.min(1, 0.42 + 0.58 * (ez / 4.5));
+    const look = absF > 0.05 ? facing : -side * 0.25;
+    p.dot(ex, -2, 2 * scaleX, 1.87 * open, '#b28448', vis);
+    p.dot(ex + 0.3 * look, -2, 1.36 * scaleX, 1.41 * open, dark, vis);
+    p.dot(ex + 0.7 * look, -2.5, 0.47 * scaleX, 0.47 * open, p.paper, open * vis);
+  };
+  // 远侧眼在刚露头时绘于喙底之后，避免穿帮；主视眼绘于喙之后，与静立原版层级一致。
+  const farSide = facing >= 0 ? -1 : 1;
+  const nearSide = -farSide;
+  drawEye(farSide);
+  p.line([uBase, tip, lBase], 0.86, p.bark, 1);
   p.wash('#ad8755', 1);
   p.line([[8 * facing, -1], tip], 0.92, dark, 0.92);
-  const open = 1 - 0.96 * pose.blink;
-  const eye = 4 * facing + 4 * (1 - facing * facing);
-  p.dot(eye, -2, 2, 1.87 * open, '#b28448', 1);
-  p.dot(eye + 0.3, -2, 1.36, 1.41 * open, dark, 1);
-  p.dot(eye + 0.7, -2.5, 0.47, 0.47 * open, p.paper, open);
+  drawEye(nearSide);
   c.restore();
 }
 
@@ -971,26 +997,154 @@ function ranges(p: Ink, w: number, h: number) {
   ]);
 }
 
+export interface PineCraneLayout {
+  s: number;
+  pineX: number;
+  pineY: number;
+  pineS: number;
+  pineH: number;
+  rockX: number;
+  rockY: number;
+  rockS: number;
+  craneX: number;
+  craneY: number;
+  craneS: number;
+  rangeX: number;
+  rangeW: number;
+  flightX: number;
+  flightY: number;
+  flightS: number;
+  flightRoom: number;
+}
+
+export function pineCraneLayout(w: number, h: number): PineCraneLayout {
+  const aspect = w / Math.max(1, h);
+  const crop = smooth((h / Math.max(1, w) - 0.59) / 0.69);
+  const origS = Math.min(w / 413, h / lerp(930, 816, crop));
+  const origFoot = h - lerp(273, 165, crop) * origS;
+  const origHorizon = Math.max(w, 1530 * origS);
+  const deskCenter = origHorizon * 0.667;
+  const deskRoom = Math.min(196 * origS, w - deskCenter - 60 * origS);
+  const deskAlt = h * (0.657 + 0.11 * smooth((530 - h) / 100));
+
+  // 桌面与手机横屏（aspect >= 1.35）完全沿用原版构图与比例。
+  const port = smooth((1.35 - aspect) / (1.35 - 0.45));
+  if (port <= 0) {
+    return {
+      s: origS,
+      pineX: 0,
+      pineY: origFoot,
+      pineS: origS,
+      pineH: 651,
+      rockX: 0,
+      rockY: origFoot,
+      rockS: origS,
+      craneX: 0,
+      craneY: origFoot,
+      craneS: origS,
+      rangeX: 0,
+      rangeW: origHorizon,
+      flightX: deskCenter,
+      flightY: deskAlt,
+      flightS: origS,
+      flightRoom: deskRoom,
+    };
+  }
+
+  // 平板竖屏作为桌面到手机的过渡；手机竖屏进一步释放右侧远山与中央留白。
+  const mob = smooth((0.88 - aspect) / (0.88 - 0.45));
+  const farBlend = smooth((1.35 - aspect) / (1.35 - 0.8));
+
+  // 1. 立鹤：取消窄屏额外放大（手机端约为原尺寸 68%~75%），身体中心（x=257）居容器 30%~34%。
+  const targetCraneS = Math.min(w / 590, h / 1100);
+  const craneS = lerp(origS, targetCraneS, port);
+  const targetCraneCx = w * lerp(0.29, 0.335, mob);
+  const craneX = lerp(0, targetCraneCx - 257 * craneS, port);
+  const footY = lerp(origFoot, h * lerp(0.775, 0.805, mob), port);
+
+  // 2. 近景岩石：与立鹤站立台面（x≈257, y=0）严格绑定，适度收敛右侧岩石占比以露出远山。
+  const rockS = craneS * lerp(1, 0.94, port);
+  const craneFootWorldX = craneX + 257 * craneS;
+  const rockX = lerp(0, craneFootWorldX - 262 * rockS, port);
+  const rockY = footY;
+
+  // 3. 古松：保持苍劲框景，适度向左裁切左半主干与根系（主干保持连贯不裂段），
+  // 竖屏适度拔高树干基距 pineH，让横枝如华盖高悬于前景招呼语上方，避免浓墨压住中央内容区。
+  const targetPineS = Math.min(w / 500, h / 1040);
+  const pineS = lerp(origS, targetPineS, port);
+  const pineX = lerp(0, -lerp(40, 74, mob) * pineS, port);
+  const pineY = footY;
+  const pineH = lerp(651, lerp(745, 815, mob), port);
+
+  // 4. 远山：独立控制横向取景范围，将中右谷口与右侧青绿群峰自然引入画面右下方。
+  const targetRangeW = Math.max(w * lerp(1.26, 1.5, mob), 580);
+  const targetRangeX = w - targetRangeW * 0.99;
+  const rangeW = lerp(origHorizon, targetRangeW, farBlend);
+  const rangeX = lerp(0, targetRangeX, farBlend);
+
+  // 5. 飞鹤：独立分配右侧远山谷口上方的活动空间。
+  const flightS = lerp(origS, craneS * 0.92, port);
+  const flightX = lerp(deskCenter, w * lerp(0.74, 0.77, mob), farBlend);
+  const flightY = lerp(deskAlt, h * lerp(0.615, 0.625, mob), farBlend);
+  const targetRoom = Math.min(115 * flightS, Math.max(24, w * 0.22));
+  const flightRoom = lerp(Math.max(0, deskRoom), targetRoom, farBlend);
+
+  return {
+    s: craneS,
+    pineX,
+    pineY,
+    pineS,
+    pineH,
+    rockX,
+    rockY,
+    rockS,
+    craneX,
+    craneY: footY,
+    craneS,
+    rangeX,
+    rangeW,
+    flightX,
+    flightY,
+    flightS,
+    flightRoom,
+  };
+}
+
 // 雾沿谷地成带，三种尺度的墨粒控制边缘的浓淡。低分辨率底稿只生成一次。
 export function paintPineCrane(c: Context, w: number, h: number, dark: boolean) {
-  // 531 × 816 的竖幅从左缘取景，保留整段树干与立鹤。窄屏不压缩横枝。
-  const crop = smooth((h / w - 0.59) / 0.69);
-  const s = Math.min(w / 413, h / lerp(930, 816, crop));
-  const foot = h - lerp(273, 165, crop) * s;
-  const horizon = Math.max(w, 1530 * s);
-  ranges(new Ink(c, dark, 'cloud-peaks'), horizon, h);
+  const layout = pineCraneLayout(w, h);
   c.save();
-  c.translate(0, foot);
-  c.scale(s, s);
-  cliff(new Ink(c, dark, 'cliff'));
-  c.save();
-  c.translate(0, -651);
-  const tree = new Ink(c, dark, 'old-pine');
-  pine(tree, 651);
+  c.translate(layout.rangeX, 0);
+  ranges(new Ink(c, dark, 'cloud-peaks'), layout.rangeW, h);
   c.restore();
+
+  c.save();
+  c.translate(layout.rockX, layout.rockY);
+  c.scale(layout.rockS, layout.rockS);
+  cliff(new Ink(c, dark, 'cliff'));
+  c.restore();
+
+  c.save();
+  c.translate(layout.pineX, layout.pineY);
+  c.scale(layout.pineS, layout.pineS);
+  c.translate(0, -layout.pineH);
+  const tree = new Ink(c, dark, 'old-pine');
+  pine(tree, layout.pineH);
+  c.restore();
+
+  c.save();
+  c.translate(layout.craneX, layout.craneY);
+  c.scale(layout.craneS, layout.craneS);
   legs(new Ink(c, dark, 'white-crane'));
   c.restore();
-  return { s, foot, horizon, tips: tree.tips.filter((q) => q.x * s < w + 40) };
+
+  return {
+    layout,
+    tips: tree.tips.filter((q) => {
+      const sx = layout.pineX + q.x * layout.pineS;
+      return sx > -120 && sx < w + 40;
+    }),
+  };
 }
 
 // 羽丝缓存与肩颈共用呼吸位移，脚部始终留在静态底稿上。
@@ -1016,18 +1170,26 @@ export function glance(
 ) {
   const pose = standingPose(t, sinceTouch);
   c.save();
-  c.translate(0, pose.inhale);
+  // 埋头入羽时重心随颈回缩自然微沉、略倾，躯干与头颈协同呼吸。
+  const sink = pose.inhale + 2.1 * pose.settle;
+  if (pose.settle > 1e-4) {
+    c.translate(268, -120 + sink);
+    c.rotate(-0.02 * pose.settle);
+    c.translate(-268, 120);
+  } else {
+    c.translate(0, pose.inhale);
+  }
   c.globalAlpha = 1;
   c.drawImage(layers.body, 138, -220, 230, 182);
   craneHead(new Ink(c, dark, 'crown'), pose);
-  // 近翼随肩关节打开，外段有惯性。让覆羽真正挡住喙，不裁切鹤首。
+  // 近翼随肩关节柔和微抬以留出羽隙，幅度克制自然，避免尾羽生硬掀翻。
   c.globalAlpha = 1;
-  c.translate(307, -179 - 4 * pose.wing);
-  c.rotate(0.19 * pose.wing);
+  c.translate(307, -179 - 2.6 * pose.wing);
+  c.rotate(0.115 * pose.wing);
   c.translate(-307, 179);
   c.save();
   c.translate(245, -161);
-  c.rotate(0.105 * pose.flightLift);
+  c.rotate(0.052 * pose.flightLift);
   c.translate(-245, 161);
   c.drawImage(layers.flights, 138, -220, 230, 182);
   c.restore();

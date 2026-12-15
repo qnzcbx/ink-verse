@@ -19,36 +19,96 @@ function gesture(t: number, span: number, duration: number, seed: number) {
 }
 
 export function standingPose(t: number, sinceTouch: number) {
-  const inhale = Math.sin(t * 1.84 + 0.68 * Math.sin(t * 0.56)) * 0.72;
-  const turn = gesture(t, 12, 4.2, 31);
-  const lift = gesture(t, 17, 5.3, 98) * 0.61;
-  // 回望、曲颈、藏喙，起身时先伸颈再转回。自然休息与触碰共用同一动作。
+  // 回望、曲颈、埋喙入羽、憩息与舒展起身：
+  // 去程与回程扭颈共用同一套直立 3D 颈脊动力学与节奏，保证来回转颈连贯一致；
+  // 探入/拔出覆羽与肩翼开合保留自然生物节律。
   const span = 34;
   const auto = (t % span) - 12 - noise(Math.floor(t / span) * 3, 2, 57) * 11;
-  const fold = (age: number) => smooth(age / 3.25) * (1 - smooth((age - 5.15) / 3.37));
-  const tuck = Math.max(fold(auto), fold(sinceTouch));
-  const back = smooth(tuck / 0.68),
-    nest = smooth((tuck - 0.37) / 0.63);
+
+  const evalCycle = (age: number) => {
+    if (age <= 0 || age >= 8.75) {
+      return { back: 0, nest: 0, arc: 0, nuzzle: 0, wing: 0, flightLift: 0, blink: 0 };
+    }
+    // 1. 回首与回正：去程(0.15~1.50s)与回程(7.20~8.55s)时长与曲线完全一致(各1.35s)，
+    //    且整个转头扫过正面的过程均在直立颈姿(nest≈0)下完成，确保来回扭颈形态一致、顺滑无跳变。
+    const backIn = smooth((age - 0.15) / 1.35);
+    const backOut = 1 - smooth((age - 7.2) / 1.35);
+    const back = backIn * backOut;
+
+    // 2. 曲颈埋喙与抬头拔喙：仅在头颈已转至左侧后探入(1.35~3.20s)，回程先完全拔出(5.75~7.35s)再转回。
+    const nestIn = smooth((age - 1.35) / 1.85);
+    const nestOut = 1 - smooth((age - 5.75) / 1.6);
+    const nest = nestIn * nestOut;
+
+    // 3. 越过肩峰的柔和拱弧（仅在埋入与拔出羽隙阶段生效，不干扰扭颈段）
+    const inArc = Math.sin(Math.PI * nestIn) * (age < 3.3 ? 1 : 0);
+    const outArc = Math.sin(Math.PI * nestOut) * (age > 5.65 ? 1 : 0);
+    const arc = Math.max(inArc, outArc) * back;
+
+    // 4. 憩息期(3.2~5.7s)极轻柔的枕羽微蹭与深缓呼吸
+    const restEnv = smooth((age - 3.2) / 0.65) * (1 - smooth((age - 5.25) / 0.55));
+    const nuzzle = restEnv * Math.sin((age - 3.2) * 2.1);
+
+    // 5. 肩翼配合：入羽前轻抬松开羽隙 -> 入羽后缓缓合拢盖喙 -> 起身前轻抬让喙抽离 -> 贴合收翼
+    const openIn = smooth((age - 1.25) / 0.95) * (1 - 0.72 * smooth((age - 2.45) / 1.05));
+    const openOut = 0.5 * smooth((age - 5.55) / 0.85);
+    const wingClose = 1 - smooth((age - 6.7) / 1.45);
+    const wing = Math.min(1, openIn + openOut * (1 - openIn * 0.35)) * wingClose;
+
+    const fIn = smooth((age - 1.4) / 1.0) * (1 - 0.76 * smooth((age - 2.6) / 1.1));
+    const fOut = 0.42 * smooth((age - 5.7) / 0.85);
+    const flightLift = Math.min(1, fIn + fOut * (1 - fIn * 0.35)) * (1 - smooth((age - 6.85) / 1.5));
+
+    // 6. 眼睑：回首前轻眨、埋羽后安详闭合、起身前微睁
+    const preBlink = smooth((age - 0.05) / 0.12) * (1 - smooth((age - 0.22) / 0.16));
+    const sleepEye = smooth((age - 2.55) / 0.65) * (1 - smooth((age - 5.7) / 0.6));
+    const blink = Math.max(preBlink, sleepEye);
+
+    return { back, nest, arc, nuzzle, wing, flightLift, blink };
+  };
+
+  const cAuto = evalCycle(auto);
+  const cTouch = evalCycle(sinceTouch);
+  const active = cTouch.back + cTouch.nest + cTouch.wing >= cAuto.back + cAuto.nest + cAuto.wing ? cTouch : cAuto;
+
+  const { back, nest, arc, nuzzle, wing, flightLift } = active;
+  // 转颈与憩息期间平稳收敛日常微晃，防止叠加随机扰动导致来回姿态不一致
+  const calm = 1 - smooth(Math.max(back, nest) / 0.25);
+  const turn = gesture(t, 12, 4.2, 31) * calm;
+  const lift = gesture(t, 17, 5.3, 98) * 0.61 * calm;
+
+  // 静立时保持原版呼吸频率与振幅，憩息时呼吸略深沉并伴随轻微重心下沉
+  const inhale = Math.sin(t * 1.84 + 0.68 * Math.sin(t * 0.56)) * (0.72 + 0.36 * nest);
+  const settle = nest;
+
+  // 3D 柱面转头与上颈脊严格同步：facing = cos(π·back), front = sin(π·back)
+  const yaw = Math.PI * back;
+  const facing = Math.cos(yaw);
+  const front = Math.sin(yaw);
+
+  // 五点圆润颈脊：静立(back=0,nest=0)与原版像素级一致；
+  // 扭颈时(head相对nape沿facing从+11平滑扫至-10)颈身随视线自然转向，去程与回程轨线完全一致。
+  const mid1: Joint = [
+    326 - 2 * back - 9 * nest,
+    -214 + 1 * back + 5 * nest + 1.1 * nuzzle,
+  ];
+  const mid2: Joint = [
+    319 - 4 * back - 14 * nest - 2 * arc,
+    -231 + 6 * nest - 4 * arc + 1.4 * nuzzle,
+  ];
   const nape: Joint = [
-    310 + turn * 4 + lift * 3 + 8 * back - 30 * nest,
-    -248 + turn * 3 - lift * 6 - 7 * back + 32 * nest,
+    310 + turn * 4 + lift * 3 - 3 * back - 25 * nest - 3 * arc + 1.2 * nuzzle,
+    -248 + turn * 3 - lift * 6 - 1.5 * front + 23 * nest - 7 * arc + 1.6 * nuzzle,
   ];
   const head: Joint = [
-    321 + turn * 7 + lift * 2 - 20 * back - 35 * nest,
-    -264 + turn * 4 - lift * 7 + 9 * back + 55 * nest,
+    nape[0] + 10.5 * facing + 0.5 + turn * 3 - lift * 1 + 1 * nest + 0.8 * nuzzle,
+    -264 + turn * 4 - lift * 7 + 4 * back + 53 * nest - 10 * arc + 2.1 * nuzzle,
   ];
-  const tilt = turn * 0.13 - lift * 0.115 + 0.51 * back + 0.69 * nest;
-  const facing = Math.cos(Math.PI * back);
-  const blink = Math.max(gesture(t, 5.8, 0.19, 91), smooth((nest - 0.86) / 0.14));
-  const open = (age: number) => {
-    const raise = smooth((age - 1.41) / 1.13);
-    const settle = 0.74 * smooth((age - 2.54) / 1.09);
-    const release = 0.48 * smooth((age - 5.1) / 0.93);
-    return (raise - settle + release) * (1 - smooth((age - 6.03) / 1.44));
-  };
-  const wing = Math.max(open(auto), open(sinceTouch));
-  const flightLift = Math.max(open(auto - 0.16), open(sinceTouch - 0.16));
-  return { inhale, head, nape, tilt, blink, facing, back, nest, wing, flightLift };
+
+  const tilt = turn * 0.13 - lift * 0.115 + 0.48 * back + 0.64 * nest + 0.12 * arc + 0.05 * nuzzle;
+  const blink = Math.max(gesture(t, 5.8, 0.19, 91), active.blink);
+
+  return { inhale, settle, mid1, mid2, head, nape, tilt, facing, front, back, nest, wing, flightLift, blink };
 }
 
 // 上臂、前臂与掌部先在翼展平面内弯曲，再投影到斜侧视图。

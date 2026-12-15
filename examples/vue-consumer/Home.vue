@@ -212,7 +212,7 @@ nav.veil {
 }
 @media (orientation: portrait) {
   section.pine {
-    top: 32%;
+    top: 40%;
     width: min(520px, 86%);
   }
   .pine h1 {
