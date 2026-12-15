@@ -34,15 +34,22 @@ with sync_playwright() as p:
    const sky=(x,y)=>s.layers.wind.getContext('2d').getImageData(x,y,74,64).data
    const pine=s.layers.base.toDataURL()
    s.frame(2200)
-   const neck=sky(272,411), mist=sky(308,748)
+   // V2.1 places the head at (169.6, 522.7) in 390 × 844 CSS pixels.
+   // Keep the 74 × 64 sample on the neck, away from the distant flying crane.
+   const headDown=()=>down(170,523)
+   const sampleNeck=()=>sky(133,491)
+   const neck=sampleNeck(), mist=sky(308,748)
    await s.setMotif('pine-crane')
    s.frame(1100)
-   if(down(218,300)||!down(302,444)||!down(340,780))return false
+   if(down(218,300)||down(302,444))throw Error('Expected empty sky at both mobile controls')
+   if(!headDown())throw Error('Mobile crane missed at (170,523)')
+   if(!down(340,780))throw Error('Mobile mist missed at (340,780)')
    s.frame(2200)
-   if(!changed(neck,sky(272,411))||!changed(mist,sky(308,748)))return false
+   if(!changed(neck,sampleNeck()))throw Error('Crane neck unchanged at 2200ms')
+   if(!changed(mist,sky(308,748)))throw Error('Mist unchanged at 2200ms')
    if(s.layers.base.toDataURL()!==pine)return false
    s.frame(3200,true)
-   if(down(302,444)||down(340,780))return false
+   if(headDown()||down(302,444)||down(340,780))return false
    s.resize(1672,930)
    s.frame(1000)
    const ash=s.layers.base.toDataURL(), high=sky(1080,557)

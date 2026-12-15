@@ -59,10 +59,47 @@ function mountainArt() {
 let master: ReturnType<typeof mountainArt> | undefined;
 type Mist = { el: HTMLDivElement; x: number; y: number; born: number; drift: number };
 
+// 沿用两笔鸟影的画稿坐标。和触雾一样独立叠在山景上，避免改写墨息缓存的蒙版。
+function distantBirds(root: HTMLElement, frame: MountainFrame, dark: boolean) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const sky = document.createElementNS(ns, 'svg');
+  sky.setAttribute('viewBox', '557 568 56 24');
+  sky.setAttribute('preserveAspectRatio', 'none');
+  sky.setAttribute('fill', 'none');
+  sky.setAttribute('stroke', dark ? '#abbdb6' : '#1a2220');
+  sky.setAttribute('stroke-width', '1.25');
+  Object.assign(sky.style, {
+    position: 'absolute', opacity: dark ? '0.51' : '0.48',
+    left: frame.x + 557 * frame.scaleX + 'px', top: frame.y + 568 * frame.scaleY + 'px',
+    width: 56 * frame.scaleX + 'px', height: 24 * frame.scaleY + 'px',
+  });
+  root.append(sky);
+
+  function bird(x: number, y: number, span: number, delay: number, period: number) {
+    const wings = document.createElementNS(ns, 'path');
+    wings.setAttribute('transform', `translate(${x} ${y})`);
+    sky.append(wings);
+    let last: number | undefined;
+    return (ms: number) => {
+      // 滑翔间轻扇两下，翼根保持稳定，翼尖的起伏大于翼弯。
+      const t = Math.max(0, ms - delay) % period / 1800;
+      const lift = t < 1 ? span * 0.52 * Math.sin(Math.PI * t) * Math.sin(4 * Math.PI * t) : 0;
+      if (last === lift) return;
+      last = lift;
+      wings.setAttribute('d',
+        `M${-span} ${-2 - lift} Q${-span * 0.38} ${-3 - lift * 0.45} 0 0` +
+        ` Q${span * 0.43} ${-4 - lift * 0.45} ${span} ${-3 - lift}`);
+    };
+  }
+  const near = bird(569, 577, 9, 850, 4900);
+  const far = bird(604, 585, 5, 1360, 5300);
+  return (ms: number) => { near(ms); far(ms); };
+}
+
 class MountainScene {
   private readonly art = master ??= mountainArt();
   private readonly mist: Mist[] = [];
-  private readonly placement: MountainFrame;
+  readonly placement: MountainFrame;
 
   constructor(private env: import("../types").View, motifCtx: CanvasRenderingContext2D, private root: HTMLElement) {
     const { W, H } = env;
@@ -141,13 +178,21 @@ export const create: Factory = (root, view) => {
   const mountain = new MountainScene(view, mask.getContext('2d')!, root)
   const base = surface(root, view)
   const c = base.getContext('2d')!
-  c.drawImage(mask,0,0,view.W,view.H)
+  // 画布的物理尺寸经过取整。直接复制像素，避免小数 DPR 再次采样松针与石纹。
+  c.save()
+  c.resetTransform()
+  c.drawImage(mask,0,0)
   c.globalCompositeOperation='source-in'
   c.fillStyle=view.dark?'rgba(171,189,182,.73)':'rgba(26,34,32,.68)'
-  c.fillRect(0,0,view.W,view.H)
+  c.fillRect(0,0,base.width,base.height)
+  c.restore()
+  const birds = distantBirds(root, mountain.placement, view.dark)
   return {
     layers:{base,mask},
-    frame(ms,still){ if(still) mountain.destroy(); else mountain.frame(ms) },
+    frame(ms,still){
+      birds(still ? 0 : ms)
+      if(still) mountain.destroy(); else mountain.frame(ms)
+    },
     pointer(e,ms){return mountain.hit(e.x,e.y,e.dx,ms)},
     destroy(){mountain.destroy()}
   }

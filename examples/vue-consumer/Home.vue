@@ -48,7 +48,13 @@ function submit() {
         <button :aria-pressed="transparent" @click="transparent = !transparent">透明</button>
         <button :aria-pressed="dark" @click="dark = !dark">{{ dark ? '日间' : '夜色' }}</button>
       </nav>
-      <section :class="{ pine: motif === 'pine-crane' || motif === 'forest-deer', deer: motif === 'forest-deer' }">
+      <section
+        :class="{
+          pine: motif === 'pine-crane' || motif === 'forest-deer',
+          deer: motif === 'forest-deer',
+          mountain: motif === 'mountain',
+        }"
+      >
         <h1>{{ greeting }}</h1>
         <form @submit.prevent="submit">
           <input
@@ -211,6 +217,10 @@ nav.veil {
   }
 }
 @media (orientation: portrait) {
+  /* 让输入框下缘离开后峰的松冠，保留山景原有的左下取景。 */
+  section.mountain {
+    top: min(40%, 41% - 70px);
+  }
   section.pine {
     top: 40%;
     width: min(520px, 86%);
