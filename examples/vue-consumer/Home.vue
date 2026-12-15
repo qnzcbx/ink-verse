@@ -40,7 +40,7 @@ function submit() {
       :background="transparent ? 'transparent' : 'paper'"
     />
     <main>
-      <nav :class="{ veil: motif === 'pine-crane' || motif === 'forest-deer' }">
+      <nav :class="{ veil: motif === 'pine-crane' || motif === 'forest-deer' || motif === 'peach-blossom' }">
         <select v-model="motif" aria-label="意象">
           <option v-for="m in motifs" :key="m.id" :value="m.id">{{ m.name }}</option>
         </select>
@@ -52,6 +52,7 @@ function submit() {
         :class="{
           pine: motif === 'pine-crane' || motif === 'forest-deer',
           deer: motif === 'forest-deer',
+          peach: motif === 'peach-blossom',
           mountain: motif === 'mountain',
         }"
       >
@@ -263,5 +264,11 @@ nav.veil {
     left: 50%;
     top: min(36%, 44% - 60px);
   }
+}
+@media (orientation: portrait) {
+  section.peach { top: 48%; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  section.peach { top: 46%; width: min(520px, 57%); }
 }
 </style>

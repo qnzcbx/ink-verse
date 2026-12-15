@@ -104,7 +104,7 @@ with sync_playwright() as p:
    return await acquire('day',new AbortController().signal)==='fresh'&&calls.length===2
  }""")
  t.set_viewport_size(dict(width=1440,height=900))
- assert t.locator('nav option').count()==11
+ assert t.locator('nav option').count()==12
  t.locator('#motion').click()
  t.locator('select').select_option('bamboo')
  t.wait_for_selector('[data-ready=true]')

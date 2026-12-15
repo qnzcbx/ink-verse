@@ -1,13 +1,13 @@
 # 墨韵 · Ink Verse
 
-MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出十一个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
+MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出十二个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
 
 | 意象 | 意象 | 意象 |
 |---|---|---|
 | mountain 山有清风 | bamboo 疏竹曳影 | plum 梅枝映雪 |
 | fish 鱼游浅底 | lotus-rain 菡萏微雨 | lotus-fish 鱼戏莲叶 |
 | shrimp 群虾戏水 | horse 骏马踏风 | boat 轻舟入梦 |
-| pine-crane 松鹤栖云 | forest-deer 鹿隐幽林 | |
+| pine-crane 松鹤栖云 | forest-deer 鹿隐幽林 | peach-blossom 桃之夭夭 |
 
 以 `motifs[].id` 保存选景，用 `motifs[].name` 展示中文名。
 
@@ -39,11 +39,15 @@ scene.resume()
 scene.destroy()
 ```
 
-Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="dark" :interactive="true" />`。监听 ready 和 error。默认浅色纸底、动画开启、交互关闭、质量 auto。low/medium 最短绘制间隔 55 ms，auto/high 40 ms。系统减动优先。关闭动画展示完整静帧，暂停保留当前画面。前景内容放在背景容器外，宿主负责遮挡。Vue 示例可切换十一景、主题、透明和交互。Enter 提交到本地回显，Esc 清空。
+Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="dark" :interactive="true" />`。监听 ready 和 error。默认浅色纸底、动画开启、交互关闭、质量 auto。low/medium 最短绘制间隔 55 ms，auto/high 40 ms。系统减动优先。关闭动画展示完整静帧，暂停保留当前画面。前景内容放在背景容器外，宿主负责遮挡。Vue 示例可切换十二景、主题、透明和交互。Enter 提交到本地回显，Esc 清空。
 
 ready 表示首次模块及可用尺寸下的首帧已准备，入场渐显另计。零尺寸时仅完成加载，非零时再绘制。每次 setMotif 的 Promise 独立，合法新请求或销毁会使未完成请求以 AbortError 拒绝。下载失败向调用方传递错误，可选择其他景物。销毁幂等，销毁后 setMotif 拒绝，其他操作不再绘制。动态 import 无法中断下载，同步绘画期间不会抢占执行。
 
 实验入口 `ink-verse/adapter` 导出 ControlledVerse。传相同构造参数，调用 resize(width,height,dpr)、frame(入场后毫秒数,是否减动)、pointer({phase,x,y,dx,dy})，坐标为容器 CSS 像素。按时间递增驱动。layers 提供只借用的 base/river、base/mask、rgba、base、base/wind、base/water 或 rgba/front（鱼荷先鱼后荷）；换景、换色、尺寸变化后重新取引用。受控实例仍挂载到指定容器，可用独立容器承载，禁止重复合成。无内部 RAF 或事件绑定，宿主负责时间与可见性。
+
+### 桃之夭夭
+
+使用 `motif: 'peach-blossom'`。受控合成按 `base`（静景）和 `wind`（落花与水纹）顺序叠放。明暗主题各缓存一套透明母稿，首次切入等候 ready。通过指针轻扫拨动空中花瓣，轻触近花可放出单瓣。静止或减动模式保留水面浮花，停止飘落与触发。
 
 ## 本地开发
 
@@ -69,7 +73,7 @@ pnpm build:demo
 python -m http.server 5190 --bind 127.0.0.1 --directory dist-demo
 ```
 
-打开 [首页](http://127.0.0.1:5190/) 或 [Vue 示例](http://127.0.0.1:5190/examples/vue-consumer/)。安装 Python Playwright 和 Chromium 后，可运行 `python scripts/demo.py`。脚本会用临时端口单独托管 `dist-demo`，检查跳转、十一景、主题、交互与资源请求。
+打开 [首页](http://127.0.0.1:5190/) 或 [Vue 示例](http://127.0.0.1:5190/examples/vue-consumer/)。安装 Python Playwright 和 Chromium 后，可运行 `python scripts/demo.py`。脚本会用临时端口单独托管 `dist-demo`，检查跳转、十二景、主题、交互与资源请求。
 
 组件库仍用 `pnpm build` 和 `vite.config.ts`，入口与类型声明输出到 `dist`。两个构建可独立执行。
 
@@ -84,6 +88,7 @@ Python 需 Playwright Chromium 和 Pillow。构建并保持 5187 开发服务运
 ```sh
 pnpm test
 python scripts/controlled.py
+python scripts/peach.py
 python scripts/a3.py
 python scripts/perf.py
 node scripts/baseline.mjs
