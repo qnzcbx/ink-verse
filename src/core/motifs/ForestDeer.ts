@@ -50,6 +50,12 @@ export const create: Factory = (root, view) => {
       c.restore();
     }
   }
+  // 谷口、林腰、坡脚各用同一张雾纹。竖屏收窄谷口，留出鹿身。
+  const valleyMist = [
+    [0.642 + f.narrow * 0.099, 0.707, 0.427 - f.narrow * 0.134, 0.138, 0.073, 0.12],
+    [0.883, 0.722, 0.446, 0.156, -0.28, 0.087],
+    [0.915, 0.872, 0.444, 0.19, -0.17, 0.03],
+  ];
   function veil(x: number, y: number, w: number, h: number, angle: number, alpha: number) {
     c.save();
     c.translate(x, y);
@@ -72,15 +78,15 @@ export const create: Factory = (root, view) => {
         0.084,
         0.84,
       );
-      for (let i = 0; i < 3; i++) {
-        const phase = t * (0.123 + i * 0.014) + i * 2.1;
+      for (const [i, [u, v, width, height, slope, offset]] of valleyMist.entries()) {
+        const phase = t * (0.088 + i * 0.013) + i * 2.3;
         veil(
-          W * (0.674 + i * 0.122 + 0.033 * Math.sin(phase)),
-          H * (0.69 + i * 0.11 + f.narrow * 0.072 + 0.009 * Math.sin(phase)),
-          W * 0.66,
-          H * 0.173,
-          -0.16 + i * 0.03,
-          0.6 + 0.17 * Math.sin(phase),
+          W * (u + 0.022 * Math.sin(phase)),
+          H * (v + offset * f.narrow + 0.006 * Math.cos(phase)),
+          W * width,
+          H * height,
+          slope,
+          (dark ? 0.51 : 0.68) + 0.1 * Math.sin(phase),
         );
       }
       for (const group of groups) {

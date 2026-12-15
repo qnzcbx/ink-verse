@@ -42,136 +42,275 @@ function moon(p: Ink, { moonX: x, moonY: y, radius: r }: Frame) {
   }
   c.restore();
 }
-// 远林以树顶为锚，向山腰渐隐。个别穿云的高松保留透空的枝架。
-function wood(p: Ink, x: number, y: number, h: number, color: string, alpha: number) {
-  const lean = p.range(-0.045, 0.045);
-  const crown = x + lean * h;
-  p.flick(x, y, lean * h, -h, lean * h * 0.35, h * 0.023, color, alpha);
+
+// 三道山脊各自起伏。远岫露在林谷上方，中岭留出鞍部，近坡从右下斜入。
+// 山肩上的林带由中心、半宽和树高确定，尺寸以画稿高 940 为准。
+type Ridge = {
+  crest: Point[];
+  groves: [center: number, radius: number, height: number][];
+  ink: number;
+  tint: [string, string];
+  portraitDrop: number;
+};
+const ranges: Ridge[] = [
+  {
+    crest: [
+      [0.31, 0.785],
+      [0.435, 0.727],
+      [0.51, 0.697],
+      [0.579, 0.636],
+      [0.604, 0.641],
+      [0.688, 0.665],
+      [0.717, 0.618],
+      [0.748, 0.602],
+      [0.798, 0.545],
+      [0.822, 0.559],
+      [0.874, 0.487],
+      [0.946, 0.535],
+      [1.012, 0.51],
+      [1.1, 0.5],
+    ],
+    groves: [
+      [0.555, 0.07, 19],
+      [0.72, 0.066, 15],
+      [0.861, 0.047, 18],
+      [0.978, 0.09, 24],
+    ],
+    ink: 0.081,
+    tint: ['#818475', '#91a4a0'],
+    portraitDrop: 0.146,
+  },
+  {
+    crest: [
+      [0.375, 0.849],
+      [0.467, 0.791],
+      [0.526, 0.781],
+      [0.608, 0.728],
+      [0.647, 0.723],
+      [0.709, 0.74],
+      [0.758, 0.726],
+      [0.816, 0.68],
+      [0.846, 0.672],
+      [0.914, 0.615],
+      [0.965, 0.65],
+      [1.067, 0.574],
+    ],
+    groves: [
+      [0.573, 0.067, 44],
+      [0.632, 0.045, 60],
+      [0.755, 0.068, 42],
+      [0.848, 0.081, 79],
+      [0.913, 0.05, 102],
+      [0.999, 0.062, 63],
+    ],
+    ink: 0.135,
+    tint: ['#607366', '#92aba5'],
+    portraitDrop: 0.082,
+  },
+  {
+    crest: [
+      [0.475, 0.995],
+      [0.578, 0.928],
+      [0.626, 0.927],
+      [0.704, 0.85],
+      [0.769, 0.823],
+      [0.81, 0.841],
+      [0.862, 0.805],
+      [0.944, 0.766],
+      [1.025, 0.724],
+      [1.079, 0.681],
+    ],
+    groves: [
+      [0.694, 0.055, 57],
+      [0.769, 0.064, 98],
+      [0.869, 0.053, 48],
+      [0.948, 0.069, 119],
+      [1.016, 0.06, 87],
+    ],
+    ink: 0.178,
+    tint: ['#535f53', '#99ada5'],
+    portraitDrop: 0.029,
+  },
+];
+
+// 只给高出林冠的松树留出长干。枝向、分叉高度与树冠的偏心各有差别。
+function forestPine(p: Ink, x: number, y: number, h: number, color: string, alpha: number) {
+  const lean = p.range(-0.11, 0.09),
+    bow = p.range(-0.034, 0.034);
+  const trunk = (t: number) => x + h * (lean * t + bow * Math.sin(t * Math.PI));
+  const width = p.range(0.013, 0.025) * h;
+  p.line(
+    [
+      [x, y],
+      [trunk(0.42), y - h * 0.42],
+      [trunk(0.75), y - h * 0.75],
+      [trunk(1), y - h],
+    ],
+    width,
+    color,
+    alpha * 0.63,
+  );
+  p.flick(x, y, h * lean, -h, h * bow * 2, width * 1.3, color, alpha);
+  const side = p.range(-1, 1) < 0 ? 1 : -1;
+  const arch = p.range(0.18, 0.36);
   for (let i = 0; i < 8; i++) {
-    const k = i / 8,
-      d = (i % 2 ? 1 : -1) * h * p.range(0.12, 0.32) * (0.52 + 0.52 * k);
-    const a = crown - lean * h * 0.5 * k,
-      b = y - h * (0.94 - 0.35 * k);
-    const u = a + d,
-      v = b - p.range(0.046, 0.19) * h;
-    p.line(
-      [
-        [a, b],
-        [a + d * 0.28, b + 0.011 * h],
-        [u, v],
-      ],
-      h * 0.009,
-      color,
-      alpha * 0.94,
-    );
-    const tall = h > 65;
-    const density = tall ? 23 : 6;
-    for (let j = 0; j < density; j++) {
-      const f = p.range(-1, 1),
-        r = h * p.range(0.012, tall ? 0.032 : 0.055);
-      const tx = u + h * f * 0.098,
-        ty = v + h * (0.047 * f * f + p.range(-0.017, 0.023));
-      if (tall && j % 4 === 0)
-        p.line(
-          [
-            [lerp(a, u, 0.65), lerp(b, v, 0.65)],
-            [tx, ty],
-          ],
-          h * 0.005,
-          color,
-          alpha * 0.86,
-        );
-      p.dot(tx, ty, r * 1.24, r * 0.79, color, alpha * p.range(0.35, 0.85), f * 0.5);
-      if (tall) p.dot(tx + r, ty - r, r * 0.65, r * 0.61, color, alpha * 0.59);
+    const t = i === 0 ? 1 : 0.966 - i * 0.06 + p.range(-0.07, 0.07);
+    const dir = i % 2 ? side : -side;
+    const a = trunk(t),
+      b = y - t * h;
+    const reach = dir * h * (i === 0 ? 0.02 : arch * p.range(0.55, 1.28) * (1.42 - t));
+    const u = a + reach,
+      v = b - h * p.range(0.04, 0.16);
+    const mid: Point = [a + reach * 0.36, b - h * p.range(-0.01, 0.055)];
+    p.line([[a, b], mid, [u, v]], width * 0.48, color, alpha * 0.94);
+    const spread = h * p.range(0.081, 0.158);
+    // 小树冠以湿点代替细针，仍按相同顺序取样，缩放时相邻树的位置不变。
+    const stride = spread < 5 ? 8 : spread < 10 ? 3 : 1;
+    if (stride < 8) p.soft(u, v, spread * 1.65, spread * 0.8, color, alpha * 0.28);
+    for (let j = 0; j < 6; j++) {
+      const k = p.range(-1, 1),
+        qx = u + spread * k,
+        qy = v + spread * (k * k * 0.4 + p.range(-0.26, 0.24));
+      if (stride < 8)
+        p.flick(...mid, qx - mid[0], qy - mid[1], dir * width, width * 0.35, color, alpha * 0.85);
+      for (let m = 0; m < 8; m++) {
+        const r = spread * p.range(0.074, 0.26) * Math.sqrt(stride);
+        const tx = qx + p.range(-0.33, 0.33) * spread,
+          ty = qy + p.range(-0.2, 0.2) * spread;
+        const density = alpha * p.range(0.45, 0.98);
+        if (m % stride === 0) p.dot(tx, ty, r, r * 0.64, color, density, k * 0.31);
+      }
     }
   }
 }
 
-export function hills(c: Context, dark: boolean, w: number, h: number, frame: Frame) {
-  const p = new Ink(c, dark, 'distant-grove');
-  moon(p, frame);
-  const color = dark ? '#97aca3' : '#586459';
-  const unit = Math.min(w / 1170, h / 900);
-  const lift = 0.068 * frame.narrow;
-  for (const [i, [level, slope, opacity]] of [
-    [0.8, 0.21, 0.13],
-    [0.94, 0.28, 0.195],
-    [1, 0.158, 0.207],
-  ].entries()) {
-    const ridge = (t: number) =>
-      h *
-      (level +
-        lift -
-        slope * t +
-        0.029 * Math.sin(t * 16 + i * 2.9) +
-        0.021 * (noise(t * 23, 1, 30 + i) - 0.5) -
-        0.054 * Math.exp(-(((t - 0.866) / 0.095) ** 2)));
-    const start = 0.23 + i * 0.13;
-    const edge: Point[] = [];
-    for (let j = 0; j <= 480; j++) {
-      const t = lerp(start, 1.08, j / 480);
-      edge.push([t * w, ridge(t) + p.range(-3, 3) * unit]);
-    }
-    c.beginPath();
-    for (const pt of edge) c.lineTo(...pt);
-    c.lineTo(w * 1.1, h * 1.3);
-    c.lineTo(0, h * 1.3);
-    const g = c.createLinearGradient(w * start, 0, w * 0.83, 0);
-    g.addColorStop(0, color + '00');
-    g.addColorStop(1, color);
-    p.wash(g, opacity);
-    for (const [x, y] of edge) {
-      const k = smooth((x / w - start) / 0.3);
-      const l = unit * p.range(19, 111);
-      p.flick(x, y, -l * 0.62, l, p.range(-11, 18), p.range(5, 26) * unit, color, opacity * 0.28 * k);
-      for (let j = 0; j < 5; j++) {
-        const u = x + p.range(-9, 12) * unit,
-          v = y + p.range(-11, 32) * unit;
-        p.dot(u, v, p.range(1.4, 6) * unit, p.range(1, 5) * unit, color, opacity * 0.45 * k, -0.45);
-      }
-    }
-    for (let j = 0; j < 96; j++) {
-      const t = p.range(start + 0.04, 1.04);
-      wood(
-        p,
-        t * w,
-        ridge(t) + unit * 17,
-        unit * p.range(21, 64),
-        color,
-        opacity * 0.54 * smooth((t - start) / 0.37),
+function ridge(p: Ink, layer: Ridge, i: number, w: number, h: number, portrait: number) {
+  const c = p.c;
+  const color = layer.tint[p.dark ? 1 : 0],
+    alpha = layer.ink;
+  const span = Math.max(w, h * 0.82);
+  // 竖屏围绕右侧主林取景，保留坡度和树高，林带两端可以出画。
+  const place = (t: number) => 0.88 * w + (t - 0.88) * span;
+  const unit = Math.min(h / 940, span / 1240);
+  // 在同一幅画稿上采样，避免窗口变化改变山脊与树丛的随机序列。
+  const edge = spine(layer.crest.map(([t, v]) => [t * 1672, v * 940, 1]));
+  const start = place(layer.crest[0][0]);
+  const depth = h * 0.16;
+  const rim = edge.map(([u, v]) => {
+    const t = u / 1672;
+    const x = place(t),
+      y = h * (v / 940 + portrait * layer.portraitDrop);
+    const grain = (n: number) => noise(t * n, 1, i + 46) - 0.5;
+    const height = y + (grain(32) * 29 + grain(105) * 14 + grain(333) * 6 + p.range(-1.8, 1.8)) * unit;
+    const strength =
+      smooth((x - start) / (span * 0.23)) * smooth((x / w - 0.36 - 0.18 * portrait) / 0.27);
+    return { x, y: height, t, strength };
+  });
+  // 短皴顺着山体转向。相邻湿笔逐渐收淡，不在山脚合成硬边。
+  for (let j = 0; j < rim.length; j += 5) {
+    const { x, y, strength, t } = rim[j];
+    if (!strength) continue;
+    const l = depth * (0.56 + 0.33 * noise(t * 18, i, 205));
+    p.soft(x, y + l * 0.36, 0.017 * span, l * 0.69, color, alpha * strength * 0.56, 0.21);
+  }
+  for (const { x, y, t, strength } of rim) {
+    if (x < 0 || x > w + 80 * unit || !strength) continue;
+    const shade = noise(t * 35, i, 26);
+    const l = depth * p.range(0.29, 0.95);
+    const dx = l * (shade - 0.82);
+    const value = alpha * strength * (0.64 + 0.52 * noise(t * 11, i, 95));
+    p.flick(
+      x,
+      y,
+      dx,
+      l,
+      p.range(-13, 19) * unit,
+      unit * p.range(6, 22),
+      color,
+      value * (0.09 + 0.19 * shade),
+    );
+    for (let j = 0; j < 7; j++) {
+      const a = p.range(-0.018, 0.45);
+      p.dot(
+        x + a * dx + p.range(-7, 7) * unit,
+        y + a * l,
+        unit * p.range(1.5, 8),
+        unit * p.range(1, 5),
+        j === 0 ? p.bark : color,
+        value * p.range(0.12, 0.46),
+        -0.5,
       );
     }
-    const clusters =
-      i === 0
-        ? [
-            [0.61, 88],
-            [0.65, 51],
-            [0.92, 78],
-          ]
-        : i === 1
-          ? [
-              [0.733, 126],
-              [0.751, 99],
-              [0.862, 145],
-              [0.881, 128],
-              [0.846, 104],
-              [0.962, 82],
-            ]
-          : [
-              [0.925, 112],
-              [0.957, 75],
-              [0.786, 66],
-            ];
-    for (const [t, size] of clusters)
-      wood(p, t * w, ridge(t) + 25 * unit, size * unit, color, opacity * 1.49);
-    c.save();
-    c.globalCompositeOperation = 'destination-out';
-    for (let j = 0; j <= 45; j++) {
-      const t = lerp(start, 1.08, j / 45);
-      p.soft(w * t, ridge(t) + h * 0.116, w * 0.103, h * 0.147, '#000000', 0.64, -0.17);
+    // 林缘的碎墨连成片，鞍部留下天光。远层只有浓淡剪影。
+    for (const [center, radius, size] of layer.groves) {
+      const k = smooth(1 - Math.abs(t - center) / radius);
+      if (k <= 0) continue;
+      const density = k * (0.36 + noise(t * 94, i, 82) * 0.83);
+      const crownHeight = size * unit * density;
+      const top = y - crownHeight * p.range(0.17, 0.41);
+      p.flick(
+        x,
+        top,
+        -unit * 7,
+        crownHeight * 0.74 + unit * 7,
+        unit * 2,
+        unit * p.range(4, 11),
+        color,
+        value * density * 0.54,
+      );
+      for (let j = 0; j < 5; j++) {
+        const r = unit * p.range(1.8, 6);
+        p.dot(
+          x + p.range(-7, 7) * unit,
+          top + p.range(-0.08, 0.22) * crownHeight,
+          r * 1.37,
+          r,
+          color,
+          value * p.range(0.28, 0.86) * density,
+          p.range(-0.63, 0.63),
+        );
+      }
     }
-    c.restore();
   }
+  // 每丛独立取种，裁去边树时不影响留下的林相。
+  if (i > 0) {
+    for (const [center, radius, size] of layer.groves) {
+      const trees = new Ink(c, p.dark, 'grove-' + center);
+      const count = Math.round(radius * 163);
+      for (let j = 0; j < count; j++) {
+        const offset = j === 0 ? 0 : trees.range(-1, 1);
+        const t = center + offset * radius;
+        const q = rim.find((pt) => pt.t >= t);
+        if (!q) continue;
+        const tree =
+          size * unit * (j === 0 ? 1.27 : trees.range(0.48, 1.19) * (1 - 0.48 * Math.abs(offset)));
+        forestPine(
+          trees,
+          q.x,
+          q.y + tree * trees.range(0.14, 0.38),
+          tree,
+          color,
+          alpha * q.strength * (j === 0 ? 1.42 : trees.range(0.65, 1.24)),
+        );
+      }
+    }
+  }
+  // 在下一层落墨前擦去本层山脚，雾谷深浅沿坡变化，透出宿主底色。
+  c.save();
+  c.globalCompositeOperation = 'destination-out';
+  for (let j = 0; j < rim.length; j += 9) {
+    const { x, y, t } = rim[j];
+    const valley = noise(t * 10, i, 191);
+    p.soft(x, y + depth * (0.68 + 0.38 * valley), span * 0.064, depth * 0.9, '#000000', 0.57, -0.14);
+  }
+  c.restore();
+}
+
+export function hills(c: Context, dark: boolean, w: number, h: number, frame: Frame) {
+  moon(new Ink(c, dark, 'distant-grove'), frame);
+  ranges.forEach((layer, i) =>
+    ridge(new Ink(c, dark, 'forest-ridge-' + i), layer, i, w, h, frame.narrow),
+  );
 }
 
 function oldPine(p: Ink) {
