@@ -2,7 +2,7 @@ import { surface } from '../runtime/surface';
 import { noise } from '../brushes/geometry.js';
 import type { Factory } from '../types';
 import { cloud } from '../brushes/pineInk';
-import { glance, paintPineCrane, plumage, flyingCrane } from './pineCraneArt';
+import { glance, paintPineCrane, plumage, flyingCrane, pineTop } from './pineCraneArt';
 
 export const create: Factory = (root, view) => {
   const { W, H, dark } = view;
@@ -13,9 +13,7 @@ export const create: Factory = (root, view) => {
   const {
     s,
     pineX,
-    pineY,
     pineS,
-    pineH,
     craneX,
     craneY,
     craneS,
@@ -26,6 +24,7 @@ export const create: Factory = (root, view) => {
     flightS,
     flightRoom,
   } = layout;
+  const treeTop = pineTop(layout);
   const mist = cloud(dark);
   const body = plumage(dark);
   let look = -Infinity;
@@ -49,7 +48,7 @@ export const create: Factory = (root, view) => {
       if (still) look = drift = breeze = -Infinity;
       c.clearRect(0, 0, W, H);
       c.save();
-      c.translate(pineX, pineY - pineH * pineS);
+      c.translate(pineX, treeTop);
       c.scale(pineS, pineS);
       const elapsed = (ms - breeze) * 0.001;
       c.globalAlpha = 0.86;
@@ -116,7 +115,7 @@ export const create: Factory = (root, view) => {
     pointer(e, ms) {
       if (e.x < 0 || e.y < 0 || e.x > W || e.y > H) return false;
       const u = (e.x - pineX) / pineS,
-        v = (e.y - pineY) / pineS + pineH;
+        v = (e.y - treeTop) / pineS;
       if (v < 310 && tips.some((q) => Math.hypot(u - q.x, v - q.y) < 26)) {
         if (ms - breeze > 1200) {
           tx = u;

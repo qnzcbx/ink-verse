@@ -4,7 +4,9 @@ import { feet, hocks, standingPose, flightPose } from './craneMotion';
 import { Ink, spine, type Context, type Point, type Node, type Paint } from '../brushes/pineInk';
 
 // 先画背枝，再以近枝遮住接笔处。树根和鹤足在同一条石台基线上。
-function pine(p: Ink, y: number) {
+const pineH = 651;
+function pine(p: Ink) {
+  const y = pineH;
   p.branch([
     [210, 301, 26],
     [153, 291, 18],
@@ -180,7 +182,7 @@ function pine(p: Ink, y: number) {
   p.crown(283, 175, 71, 30, -0.16);
 }
 
-function crag(p: Ink, edge: Point[], depth: number, slant: number) {
+function crag(p: Ink, edge: Point[], depth: number, slant: number, feather = 0) {
   const c = p.c;
   const rim: Point[] = [];
   for (let j = 1; j < edge.length; j++) {
@@ -200,12 +202,38 @@ function crag(p: Ink, edge: Point[], depth: number, slant: number) {
   g.addColorStop(0, stone);
   g.addColorStop(0.47, stone + 'ad');
   g.addColorStop(1, stone + '00');
-  c.beginPath();
-  for (const q of rim) c.lineTo(...q);
-  c.lineTo(rim.at(-1)![0] + slant, top + depth);
-  c.lineTo(rim[0][0] + slant, top + depth);
-  c.closePath();
-  p.wash(g, 0.94);
+  const face = new Path2D();
+  for (const q of rim) face.lineTo(...q);
+  face.lineTo(rim.at(-1)![0] + slant, top + depth);
+  face.lineTo(rim[0][0] + slant, top + depth);
+  face.closePath();
+  if (feather > 0) {
+    // 仅在下层石面的底色上沿左侧闭合线的法向退墨，不擦除后面的石壁和远山。
+    const [x, y] = rim[0];
+    const width = Math.ceil(rim.at(-1)![0] + slant - x);
+    const scale = c.getTransform().a;
+    const sheet = surface(null, { W: width, H: depth, dpr: scale });
+    const wash = sheet.getContext('2d')!;
+    wash.translate(-x, -top);
+    wash.fillStyle = g;
+    wash.fill(face);
+    const slope = slant / (top + depth - y);
+    const dx = feather / (1 + slope * slope);
+    const fade = wash.createLinearGradient(x, y, x + dx, y - slope * dx);
+    fade.addColorStop(0, '#0000');
+    fade.addColorStop(0.5, '#0008');
+    fade.addColorStop(1, '#000');
+    wash.globalCompositeOperation = 'destination-in';
+    wash.fillStyle = fade;
+    wash.fillRect(x, top, width, depth);
+    c.globalAlpha = 0.94;
+    c.drawImage(sheet, x, top, width, depth);
+    sheet.width = sheet.height = 0;
+  } else {
+    c.fillStyle = g;
+    c.globalAlpha = 0.94;
+    c.fill(face);
+  }
   // 顶面压平，石肩以下分成正面与背阴侧面，皴笔在裂隙处换向。
   const ledge = depth === 259;
   const split = depth === 215 ? 437 : ledge ? 357 : 299;
@@ -276,7 +304,7 @@ function crag(p: Ink, edge: Point[], depth: number, slant: number) {
   return rim;
 }
 
-function cliff(p: Ink) {
+function cliff(p: Ink, feather: number) {
   const upper = crag(
     p,
     [
@@ -330,6 +358,7 @@ function cliff(p: Ink) {
     ],
     215,
     127,
+    feather,
   );
   const seat = (x: number) => {
     const points = x > 402 ? lower : upper;
@@ -1002,7 +1031,8 @@ export interface PineCraneLayout {
   pineX: number;
   pineY: number;
   pineS: number;
-  pineH: number;
+  pineH: typeof pineH;
+  rockFeather: number;
   rockX: number;
   rockY: number;
   rockS: number;
@@ -1015,6 +1045,11 @@ export interface PineCraneLayout {
   flightY: number;
   flightS: number;
   flightRoom: number;
+}
+
+// 静态树稿、松针和指针逆变换共用画稿原点。
+export function pineTop(layout: PineCraneLayout) {
+  return layout.pineY - layout.pineH * layout.pineS;
 }
 
 export function pineCraneLayout(w: number, h: number): PineCraneLayout {
@@ -1035,7 +1070,8 @@ export function pineCraneLayout(w: number, h: number): PineCraneLayout {
       pineX: 0,
       pineY: origFoot,
       pineS: origS,
-      pineH: 651,
+      pineH,
+      rockFeather: 0,
       rockX: 0,
       rockY: origFoot,
       rockS: origS,
@@ -1068,13 +1104,11 @@ export function pineCraneLayout(w: number, h: number): PineCraneLayout {
   const rockX = lerp(0, craneFootWorldX - 262 * rockS, port);
   const rockY = footY;
 
-  // 3. 古松：保持苍劲框景，适度向左裁切左半主干与根系（主干保持连贯不裂段），
-  // 竖屏适度拔高树干基距 pineH，让横枝如华盖高悬于前景招呼语上方，避免浓墨压住中央内容区。
-  const targetPineS = Math.min(w / 500, h / 1040);
+  // 以根部为锚点等比取景。竖屏允许树冠和部分根系自然出画。
+  const targetPineS = Math.min(h / 760, w / 345);
   const pineS = lerp(origS, targetPineS, port);
-  const pineX = lerp(0, -lerp(40, 74, mob) * pineS, port);
+  const pineX = -lerp(86, 121, mob) * pineS * port;
   const pineY = footY;
-  const pineH = lerp(651, lerp(745, 815, mob), port);
 
   // 4. 远山：独立控制横向取景范围，将中右谷口与右侧青绿群峰自然引入画面右下方。
   const targetRangeW = Math.max(w * lerp(1.26, 1.5, mob), 580);
@@ -1083,7 +1117,7 @@ export function pineCraneLayout(w: number, h: number): PineCraneLayout {
   const rangeX = lerp(0, targetRangeX, farBlend);
 
   // 5. 飞鹤：独立分配右侧远山谷口上方的活动空间。
-  const flightS = lerp(origS, craneS * 0.92, port);
+  const flightS = lerp(origS, craneS * 0.74, port);
   const flightX = lerp(deskCenter, w * lerp(0.74, 0.77, mob), farBlend);
   const flightY = lerp(deskAlt, h * lerp(0.615, 0.625, mob), farBlend);
   const targetRoom = Math.min(115 * flightS, Math.max(24, w * 0.22));
@@ -1095,6 +1129,7 @@ export function pineCraneLayout(w: number, h: number): PineCraneLayout {
     pineY,
     pineS,
     pineH,
+    rockFeather: 85 * port,
     rockX,
     rockY,
     rockS,
@@ -1121,15 +1156,16 @@ export function paintPineCrane(c: Context, w: number, h: number, dark: boolean) 
   c.save();
   c.translate(layout.rockX, layout.rockY);
   c.scale(layout.rockS, layout.rockS);
-  cliff(new Ink(c, dark, 'cliff'));
+  cliff(new Ink(c, dark, 'cliff'), layout.rockFeather);
   c.restore();
 
   c.save();
+  // 与 pineTop 等价。保持底稿的变换顺序，避免桌面端子像素舍入变化。
   c.translate(layout.pineX, layout.pineY);
   c.scale(layout.pineS, layout.pineS);
   c.translate(0, -layout.pineH);
   const tree = new Ink(c, dark, 'old-pine');
-  pine(tree, layout.pineH);
+  pine(tree);
   c.restore();
 
   c.save();
