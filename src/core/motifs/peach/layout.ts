@@ -13,16 +13,15 @@ export function framing(W: number, H: number) {
   const s = Math.max(W / 2180, Math.min(H / 941, W / lerp(1300, 710, portrait)));
   const crop = Math.max(0, 1672 - W / s);
   const land = { s, x: -s * crop * lerp(0.12, 0.65, portrait), y: H - 941 * s };
-  // Frame the first fork in tall windows. Wider tablets also admit the
-  // trailing spray, keeping the lower spur clear of the centre.
+  // Frame the near branch cleanly across portrait windows without zooming back in
+  // below aspect 0.74: visible width descends smoothly from 916 down to 714 on phones.
   const upright = smooth(clamp((1.14 - aspect) / 0.41, 0, 1));
-  const narrow = smooth(clamp((0.74 - aspect) / 0.18, 0, 1));
-  const compact = smooth(clamp((aspect - 0.47) / 0.09, 0, 1));
-  const scale = lerp(H / 941, lerp(W / 916, W / lerp(357, 382, compact), narrow), upright);
+  const narrow = smooth(clamp((0.74 - aspect) / 0.275, 0, 1));
+  const scale = lerp(H / 941, W / lerp(916, 714, narrow), upright);
   const tree = {
     s: scale,
-    x: -scale * lerp(Math.min(65, crop * 0.15), lerp(158, 151, narrow), upright),
-    y: -scale * upright * lerp(91, 128, compact) * narrow,
+    x: -scale * lerp(Math.min(65, crop * 0.15), lerp(158, 148, narrow), upright),
+    y: scale * 20 * upright * narrow,
   };
   return { tree, land, W, H, portrait };
 }

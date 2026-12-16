@@ -10,6 +10,7 @@ export type Motif =
   | 'forest-deer'
   | 'peach-blossom'
   | 'reed-geese'
+  | 'chrysanthemum-fence'
   | 'mountain'
   | 'fish'
   | 'none'
