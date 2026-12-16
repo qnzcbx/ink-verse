@@ -1,6 +1,7 @@
 import { randomFor, smooth, TAU } from '../../brushes/geometry.js';
 import { dot, drag, fill, line, path, type Ctx, type Point, type Random } from '../peach/brush';
 import { stroke, type Paint } from './ink';
+import { backWing, frontWing, type WingMotion } from './nearWing';
 
 function wash(c: Ctx, r: Random, outline: Point[], color: string, a: number) {
   const border: Point[] = [];
@@ -59,7 +60,7 @@ function wing(c: Ctx, p: Paint, r: Random, lift: number, tip: number, far: boole
   }
 }
 
-function goose(c: Ctx, p: Paint, id: number, lift: number, tip: number, distant: boolean) {
+function goose(c: Ctx, p: Paint, id: number, lift: number, tip: number, distant: boolean, motion?: WingMotion) {
   const r = randomFor('flight:' + id);
   if (distant) {
     line(c, [[-54, 13], [7, -3], [61, -19], [85, -17]], 5.3, p.ink, 0.89);
@@ -72,7 +73,12 @@ function goose(c: Ctx, p: Paint, id: number, lift: number, tip: number, distant:
     }
     return;
   }
-  wing(c, p, r, lift * 0.91, tip * 0.89, true);
+  if (motion) {
+    backWing(c, p, motion);
+    // V1 远侧翼在两只雁身上各消耗固定次数的取样。保留躯干、颈背原来的墨纹。
+    const offset = id === 5 ? 1931 : 2131;
+    for (let k = 0; k < offset; k++) r();
+  } else wing(c, p, r, lift * 0.91, tip * 0.89, true);
   // 双足贴腹向后收拢，尾下只留两道分叉的墨痕。
   wash(c, r, [[-15, -3], [-51, 7], [-60, 15], [-33, 13], [-11, 8]], p.ink, 0.86);
   for (const d of [0, 5]) {
@@ -102,7 +108,8 @@ function goose(c: Ctx, p: Paint, id: number, lift: number, tip: number, distant:
     dot(c, x, -x * 0.2 + (r() - 0.5) * 15, r() * 2.9, 1.4 * r(),
       i % 4 ? p.wash : p.paper, r() * 0.47, -0.21);
   }
-  wing(c, p, r, lift, tip, false);
+  if (motion) frontWing(c, p, motion);
+  else wing(c, p, r, lift, tip, false);
 }
 
 // 横向位置、高低差、相对大小、静帧翼相。
@@ -139,7 +146,8 @@ export function flight(c: Ctx, p: Paint, w: number, h: number, time: number) {
     c.rotate((i % 2 ? 0.038 : -0.017) + 0.024 * lift);
     c.scale(s, s);
     c.globalAlpha = (0.36 + 0.64 * scale) * (p.dark ? 0.85 : 0.94);
-    goose(c, p, i, lift, tip, i < 4);
+    const motion = i >= 5 ? { id: i, phase, beating, glide } : undefined;
+    goose(c, p, i, lift, tip, i < 4, motion);
     c.restore();
   }
 }
