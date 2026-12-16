@@ -1,6 +1,6 @@
 # 墨韵 · Ink Verse
 
-MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出十二个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
+MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出十三个正式意象。兼容入口 `lotus` 复用无雨荷景，`rain` 独立降雨，`none` 清场。没有关键词识别、题字和流体引擎。
 
 | 意象 | 意象 | 意象 |
 |---|---|---|
@@ -8,6 +8,9 @@ MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出�
 | fish 鱼游浅底 | lotus-rain 菡萏微雨 | lotus-fish 鱼戏莲叶 |
 | shrimp 群虾戏水 | horse 骏马踏风 | boat 轻舟入梦 |
 | pine-crane 松鹤栖云 | forest-deer 鹿隐幽林 | peach-blossom 桃之夭夭 |
+| reed-geese 芦汀归雁 | | |
+
+`reed-geese` 的 `base` 层绘制秋岸、远山和水纹，`wind` 层绘制随风摇曳的芦苇及原地振翅、滑翔的雁群。减少动态时保留完整静景。
 
 以 `motifs[].id` 保存选景，用 `motifs[].name` 展示中文名。
 
@@ -39,7 +42,7 @@ scene.resume()
 scene.destroy()
 ```
 
-Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="dark" :interactive="true" />`。监听 ready 和 error。默认浅色纸底、动画开启、交互关闭、质量 auto。low/medium 最短绘制间隔 55 ms，auto/high 40 ms。系统减动优先。关闭动画展示完整静帧，暂停保留当前画面。前景内容放在背景容器外，宿主负责遮挡。Vue 示例可切换十二景、主题、透明和交互。Enter 提交到本地回显，Esc 清空。
+Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="dark" :interactive="true" />`。监听 ready 和 error。默认浅色纸底、动画开启、交互关闭、质量 auto。low/medium 最短绘制间隔 55 ms，auto/high 40 ms。系统减动优先。关闭动画展示完整静帧，暂停保留当前画面。前景内容放在背景容器外，宿主负责遮挡。Vue 示例可切换十三景、主题、透明和交互。Enter 提交到本地回显，Esc 清空。
 
 ready 表示首次模块及可用尺寸下的首帧已准备，入场渐显另计。零尺寸时仅完成加载，非零时再绘制。每次 setMotif 的 Promise 独立，合法新请求或销毁会使未完成请求以 AbortError 拒绝。下载失败向调用方传递错误，可选择其他景物。销毁幂等，销毁后 setMotif 拒绝，其他操作不再绘制。动态 import 无法中断下载，同步绘画期间不会抢占执行。
 
@@ -73,7 +76,7 @@ pnpm build:demo
 python -m http.server 5190 --bind 127.0.0.1 --directory dist-demo
 ```
 
-打开 [首页](http://127.0.0.1:5190/) 或 [Vue 示例](http://127.0.0.1:5190/examples/vue-consumer/)。安装 Python Playwright 和 Chromium 后，可运行 `python scripts/demo.py`。脚本会用临时端口单独托管 `dist-demo`，检查跳转、十二景、主题、交互与资源请求。
+打开 [首页](http://127.0.0.1:5190/) 或 [Vue 示例](http://127.0.0.1:5190/examples/vue-consumer/)。安装 Python Playwright 和 Chromium 后，可运行 `python scripts/demo.py`。脚本会用临时端口单独托管 `dist-demo`，检查跳转、十三景、主题、交互与资源请求。
 
 组件库仍用 `pnpm build` 和 `vite.config.ts`，入口与类型声明输出到 `dist`。两个构建可独立执行。
 
@@ -89,6 +92,7 @@ Python 需 Playwright Chromium 和 Pillow。构建并保持 5187 开发服务运
 pnpm test
 python scripts/controlled.py
 python scripts/peach.py
+python scripts/reed-geese.py
 python scripts/a3.py
 python scripts/perf.py
 node scripts/baseline.mjs

@@ -31,6 +31,7 @@ const loaders = {
   'pine-crane': () => import('../motifs/PineCrane'),
   'forest-deer': () => import('../motifs/ForestDeer'),
   'peach-blossom': () => import('../motifs/PeachBlossom'),
+  'reed-geese': () => import('../motifs/ReedGeese'),
   mountain: () => import('../motifs/Mountain'),
   fish: loadFish,
 };

@@ -6,7 +6,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1] / 'dist-demo'
-motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane forest-deer peach-blossom plum'.split()
+motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane forest-deer peach-blossom reed-geese plum'.split()
 errors = []
 loaded = set()
 
