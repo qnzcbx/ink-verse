@@ -116,11 +116,19 @@ export const create: Factory = (root, env) => {
     if (scale < 0.7) c.imageSmoothingQuality = 'high';
     paint(art.leaf);
     c.restore();
+    c.restore();
+    // 以原稿底边中点落位，不跟随手机上荷组的放大和左移，给两片近景留水隙。
+    c.save();
+    c.translate(W * (view.phone ? 0.55 : 0.5), H);
+    c.scale(view.scale, view.scale);
+    c.translate(-836, -941);
     paint(art.front);
     c.restore();
     const size = view.scale * (view.portrait ? 0.72 : 0.83);
+    // 横屏侧边留白变窄时，近叶下沉，避开大鱼下摆的尾尖。
+    const drop = view.portrait ? 0 : Math.max(0, 46 * view.scale - view.x * 0.6);
     c.save();
-    c.translate(0, env.H - art.corner.h * size);
+    c.translate(0, env.H - art.corner.h * size + drop);
     c.scale(size, size);
     paint(art.corner);
     c.restore();

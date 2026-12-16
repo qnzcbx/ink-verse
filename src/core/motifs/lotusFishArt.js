@@ -142,7 +142,7 @@ function wash(c, p, x, y, rx, ry, alpha, color = p.ink, angle = 0) {
 }
 
 // 贴水小叶和近景虚叶沿用原有的淡脉。
-function veins(c, p, r, center, ends, strength) {
+function veins(c, p, r, center, ends, strength, detailed = false) {
   for (const [i, end] of ends.entries()) {
     const mid = mix(center, end, 0.6);
     mid[0] += r() * 34 - 17;
@@ -168,6 +168,17 @@ function veins(c, p, r, center, ends, strength) {
       Math.atan2(end[1] - center[1], end[0] - center[0]),
     );
     const weight = strength * (i % 3 === 1 ? 0.43 : 1) * (0.8 + 0.42 * r());
+    if (detailed) {
+      // 复用原来的主脉走向，在同一条脉上收锋、分叉，叶心略重。
+      ribStroke(c, p, pts, 1.48, weight, taperedLine);
+      for (let j = 9; j < 31; j += 5) {
+        const side = ends[(i + (j % 2 ? 1 : -1) + ends.length) % ends.length];
+        const end = mix(pts[j + 7], side, 0.17);
+        const arm = [pts[j], mix(pts[j + 2], end, 0.28), mix(pts[j + 4], end, 0.58), end];
+        ribStroke(c, p, arm, 0.94, weight * 0.75, taperedLine);
+      }
+      continue;
+    }
     if (p.night) {
       line(c, pts.slice(1, 29), 0.98, p.vein, weight * 0.18);
       continue;
@@ -606,7 +617,44 @@ function curled(c, p, r) {
   grain(c, r, true);
 }
 
-function pad(c, p, r, x, y, rx, ry, tilt, strength = 1) {
+// 只在已有叶缘裁切内积墨。分开的随机源保证纹理不会挪动下一片叶或花梗。
+function padWash(c, p, rim, rx, ry, strength, seed) {
+  const r = randomFor('pond:pad-wash:' + seed);
+  const shadow = p.night ? p.paper : '#58634e';
+  const grey = p.night ? '#97a6a1' : '#757e63';
+  const center = [0, ry * 0.22];
+  wash(c, p, ...center, rx * 0.88, ry * 1.07, 0.29 * strength, shadow);
+  wash(c, p, -rx * 0.32, -ry * 0.52, rx * 0.86, ry * 0.65, 0.32 * strength, grey, -0.18);
+  wash(c, p, rx * 0.54, -ry * 0.33, rx * 0.63, ry * 0.78, 0.24 * strength, p.light, -0.26);
+  for (let i = 0; i < rim.length; i += 3) {
+    const end = rim[i], [x, y] = mix(center, end, 0.63);
+    const angle = Math.atan2(end[1] - center[1], end[0] - center[0]);
+    const len = Math.hypot(end[0] - center[0], end[1] - center[1]);
+    wash(c, p, x, y, len * 0.64, ry * (0.09 + 0.24 * r()), (0.14 + r() * 0.19) * strength,
+      i % 9 === 0 ? p.light : grey, angle);
+  }
+  // 下沿融进水色，保留上半片的褶皱。
+  const haze = c.createLinearGradient(0, 0, 0, ry);
+  haze.addColorStop(0, p.paper + '00');
+  haze.addColorStop(1, p.paper);
+  c.fillStyle = haze;
+  c.globalAlpha = (p.night ? 0.36 : 0.72) * strength;
+  c.fillRect(-rx, 0, 2 * rx, ry);
+  // 叶边的碎墨在凹口聚集，余下的水痕顺叶脉展开。
+  for (let k = 0; k < 640; k++) {
+    const i = Math.floor(r() * rim.length);
+    const end = mix(rim[i], rim[(i + 1) % rim.length], r());
+    const t = 1 - r() ** 1.55;
+    const [x, y] = mix(center, end, t);
+    const angle = Math.atan2(y - center[1], x);
+    const wet = noise(x * 0.058, y * 0.097, seed);
+    dot(c, x, y, 0.5 + r() * 14, 0.36 + r() * 3.5,
+      k % 4 ? grey : p.light, (0.03 + wet * 0.14) * r() * strength, angle);
+    if (t > 0.88) dot(c, x, y, 0.5 + r() * 2.3, 0.4 + r(), p.vein, wet * strength * 0.21, angle);
+  }
+}
+
+function pad(c, p, r, x, y, rx, ry, tilt, strength = 1, detailed = false) {
   c.save();
   c.translate(x, y);
   c.rotate(tilt);
@@ -621,14 +669,24 @@ function pad(c, p, r, x, y, rx, ry, tilt, strength = 1) {
   fill(c, path, p.leaf, 0.18 * strength);
   c.clip(path);
   wash(c, p, -rx * 0.24, ry * 0.37, rx, ry, 0.39 * strength, p.leaf);
+  if (detailed) padWash(c, p, rim, rx, ry, strength, x);
   veins(
     c,
     p,
     r,
     [0, ry * 0.22],
     rim.filter((_, i) => i % 3 === 0),
-    0.59 * strength,
+    (detailed ? 0.78 : 0.59) * strength,
+    detailed,
   );
+  if (detailed) {
+    c.strokeStyle = p.night ? p.light : '#bb8857';
+    c.globalAlpha = strength * (p.night ? 0.12 : 0.34);
+    c.lineWidth = 1.1;
+    c.setLineDash([8, 6, 17, 21, 3, 12]);
+    c.stroke(path);
+    dot(c, -1, ry * 0.22, 6, 2.5, p.light, strength * 0.68);
+  }
   dot(c, 0, ry * 0.2, 2.3, 1.6, p.light, p.night ? 0.42 : 0.96);
   c.restore();
 }
@@ -772,8 +830,8 @@ function background(c, p, r) {
     }
   }
   // 辅叶一层在花梗之后，一层贴水，切开主卷叶下方的空白。
-  pad(c, p, r, 1631, 679, 145, 57, -0.13, 0.47);
-  pad(c, p, r, 1398, 793, 160, 55, 0.087, 0.87);
+  pad(c, p, r, 1631, 679, 145, 57, -0.13, 0.47, true);
+  pad(c, p, r, 1398, 793, 160, 55, 0.087, 0.87, true);
   pad(c, p, r, 235, 813, 58, 15, 0.02, 0.61);
   pad(c, p, r, 865, 805, 55, 14, -0.055, 0.55);
   pad(c, p, r, 955, 871, 61, 17, 0.04, 0.54);
@@ -829,30 +887,59 @@ function background(c, p, r) {
   bud(c, p, r, 1369, 796, 0.42);
 }
 
-function foreground(c, p, r) {
-  const edge = [
-    [485, 961],
-    [573, 912],
-    [660, 868],
-    [713, 870],
-    [775, 832],
-    [822, 824],
-    [875, 838],
-    [913, 832],
-    [943, 845],
-    [1029, 835],
-    [1084, 868],
-    [1186, 892],
-    [1304, 962],
-    [888, 1041],
+// 每片单独积色。第三个坐标控制湿边宽度，交叠处收窄，向水面散开。
+function nearLeaf(c, p, r, edge, center, opacity, washes) {
+  const left = edge[0][0], right = edge.at(-1)[0];
+  const top = Math.min(...edge.map(([, y, wet]) => y - wet)) - 3;
+  const bottom = center[1] + 40;
+  const layer = surface(right - left, bottom - top, 0.5);
+  layer.translate(-left, -top);
+  const rim = (t) => [
+    ...edge.map(([x, y, wet]) => [x, y + t * wet]),
+    [right, bottom], [left, bottom],
   ];
+  // 深浅相叠的水线只柔化外缘，内侧仍可留住断续的墨痕。
+  for (let i = -5; i <= 5; i++) {
+    fill(layer, contour(rim(i / 5)), p.paper, 0.32 * (1 - (i / 6) ** 2));
+  }
+  layer.globalCompositeOperation = 'source-atop';
+  // 让底色的外轮廓落在湿边以外，近叶不露叶心和放射状的整圈脉线。
+  leaf(layer, p, r, rim(-2), center, [], 0.64);
+  for (const [x, y, rx, ry, weight, ink, angle] of washes)
+    wash(layer, p, x, y, rx, ry, weight, ink, angle);
+  // 淡墨在纸纤维间成片聚散，只改变已有墨色，保留边缘的透纸程度。
+  const { width, height } = layer.canvas;
+  const sheet = layer.getImageData(0, 0, width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const k = (y * width + x) * 4;
+      if (!sheet.data[k + 3]) continue;
+      const pool = noise(x * 0.09, y * 0.12, left) - 0.5;
+      const fold = noise(x * 0.27, y * 0.29 + pool, left) - 0.5;
+      const tint = (p.night ? 0.57 : 1) * (10 * pool + 19 * fold * (0.63 + pool));
+      for (let j = 0; j < 3; j++) sheet.data[k + j] += tint;
+    }
+  }
+  layer.putImageData(sheet, 0, 0);
   c.save();
-  c.translate(-72, 51);
-  leaf(c, p, r, edge, [817, 974], edge.slice(1, -2), 0.49);
+  c.globalAlpha = opacity;
+  c.drawImage(layer.canvas, left, top, right - left, bottom - top);
   c.restore();
-  wash(c, p, 1060, 913, 218, 49, 0.46, p.paper);
-  wash(c, p, 660, 933, 175, 97, 0.48, p.paper);
-  grain(c, r);
+}
+
+function foreground(c, p, r) {
+  // 叶心在画底之外，右端透出原来卷荷下的水纹。
+  nearLeaf(c, p, r, [
+    [510, 999, 16], [618, 961, 13], [707, 923, 11], [744, 917, 9],
+    [797, 902, 6], [862, 904, 8], [919, 916, 9], [976, 936, 14],
+    [1044, 957, 21], [1160, 1004, 22],
+  ], [819, 1038], 0.72, [
+    [789, 932, 93, 53, 0.33, p.paper, 0.19],
+    [874, 908, 76, 36, 0.27, p.ink, -0.31],
+    [787, 906, 79, 21, 0.19, p.leaf, -0.12],
+    [841, 925, 36, 6, 0.13, p.ink, -1.14],
+    [1010, 950, 115, 38, 0.39, p.paper, 0.11],
+  ]);
   // 留出手机底栏时让近叶在水气里消失，避免露出缓存画布的直边。
   const fade = c.createLinearGradient(0, 879, 0, 954);
   fade.addColorStop(0, '#000');
@@ -863,40 +950,39 @@ function foreground(c, p, r) {
   c.fillRect(440, 811, 890, 146);
 }
 
-// 近景落在视口边缘，超宽屏仍能看到叶缘切入画面。只在底稿上柔化一次。
+// 左侧探入的叶和右侧低弧先落笔，最后以画底的浅叶压住两处交界。
 function corner(c, p, r) {
-  const rim = [
-    [-134, 163],
-    [-89, 22],
-    [-3, 31],
-    [42, 73],
-    [66, 115],
-    [122, 101],
-    [188, 117],
-    [235, 159],
-    [270, 164],
-    [317, 211],
-    [410, 216],
-    [477, 271],
-    [513, 336],
-    [-107, 383],
-  ];
-  leaf(c, p, r, rim, [60, 317], rim.slice(1, -2), 0.56);
-  const near = [
-    [-108, 278],
-    [-22, 122],
-    [35, 95],
-    [103, 105],
-    [187, 142],
-    [218, 185],
-    [274, 173],
-    [366, 246],
-    [440, 310],
-    [112, 395],
-  ];
-  leaf(c, p, r, near, [120, 308], near.slice(1, -2), 0.64);
-  wash(c, p, 113, 239, 186, 126, 0.38, p.paper);
-  grain(c, r);
+  nearLeaf(c, p, r, [
+    [-136, 18, 10], [-58, 24, 12], [4, 44, 10], [48, 72, 8],
+    [81, 126, 6], [97, 194, 8], [112, 321, 10],
+  ], [-41, 315], 0.74, [
+    [21, 75, 83, 64, 0.52, p.night ? p.leaf : '#809792', 0.57],
+    [36, 119, 86, 15, 0.23, p.ink, -0.28],
+  ]);
+  nearLeaf(c, p, r, [
+    [86, 297, 11], [149, 222, 8], [209, 194, 6], [250, 186, 10],
+    [282, 182, 10], [331, 198, 10], [358, 223, 11], [376, 249, 14],
+    [398, 266, 15], [463, 282, 19], [511, 318, 19],
+  ], [230, 357], 0.82, [
+    [304, 206, 100, 58, 0.33, p.ink, -0.38],
+    [211, 199, 50, 18, 0.28, p.ink, 1.1],
+    [273, 217, 57, 9, 0.16, p.ink, -0.46],
+    [304, 245, 78, 13, 0.21, p.leaf, -0.32],
+    [325, 286, 85, 45, 0.31, p.paper, -0.24],
+    [440, 285, 91, 50, 0.56, p.paper, 0.17],
+  ]);
+  nearLeaf(c, p, r, [
+    [-115, 268, 10], [-47, 166, 9], [6, 133, 6], [60, 117, 4],
+    [115, 118, 9], [156, 133, 10], [191, 161, 8], [214, 198, 6],
+    [224, 244, 10], [260, 318, 19], [286, 372, 10],
+  ], [48, 347], 0.92, [
+    [45, 196, 151, 126, 0.64, p.paper, -0.31],
+    [42, 122, 51, 9, 0.23, p.rim, -0.26],
+    [66, 118, 34, 7, 0.2, p.ink, -0.17],
+    [123, 152, 41, 12, 0.16, p.leaf, -1.09],
+    [149, 145, 69, 32, 0.26, p.leaf, 0.43],
+    [206, 209, 61, 27, 0.29, p.paper, 1.26],
+  ]);
 }
 
 export function lotusFishArt(dark) {
