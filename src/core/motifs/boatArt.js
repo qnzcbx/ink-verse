@@ -19,7 +19,6 @@ export function createBoatArt(canvas, river, dark) {
   const lengthOf = ([x, y]) => Math.hypot(x, y);
   const unit = (p) => mul(p, 1 / (lengthOf(p) || 1));
   const normal = ([x, y]) => [-y, x];
-  const polar = (a, r = 1) => [Math.cos(a) * r, Math.sin(a) * r];
   const cubic = (a, b, c, d, t) =>
     mix(mix(mix(a, b, t), mix(b, c, t), t), mix(mix(b, c, t), mix(c, d, t), t), t);
   // 墨竹 的确定性噪声场，各岸与舟船分别取种。
@@ -64,16 +63,16 @@ export function createBoatArt(canvas, river, dark) {
       hill: '#6b7166',
       land: '#383c34',
       water: '#87847b',
-      ink: '#292720',
-      dark: '#413d36',
-      wood: '#7d7265',
-      rail: '#d7cbbc',
-      plank: '#9c9287',
-      mat: '#beb6a9',
-      robe: '#aba99f',
-      silk: '#dad4c8',
+      ink: '#242327',
+      dark: '#464342',
+      wood: '#857b73',
+      rail: '#e0d6cb',
+      plank: '#aaa49f',
+      mat: '#d1c8bb',
+      robe: '#a09f9a',
+      silk: '#ded9d1',
       skin: '#e4cabb',
-      lamp: '#ffe3ad',
+      lamp: '#ffedcb',
       joint: '#a8432f',
       bone: '#535f5e',
     },
@@ -195,10 +194,15 @@ export function createBoatArt(canvas, river, dark) {
     return normal(unit(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])));
   }
   function blot(x, y, size, color, a) {
-    const n = 8,
-      pts = [];
-    for (let i = 0; i < n; i++) pts.push(add([x, y], polar((i * TAU) / n, range(0.48, 1.3) * size)));
-    fill(polygon(pts), color, a);
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = range(0.48, 1.3) * size;
+      c.lineTo(x + Math.cos(i * PI / 4) * r, y + Math.sin(i * PI / 4) * r);
+    }
+    c.closePath();
+    c.fillStyle = color;
+    c.globalAlpha = clamp(a);
+    c.fill();
   }
   function haze(x, y, w, h, angle, color, alpha) {
     c.save();
@@ -322,7 +326,7 @@ export function createBoatArt(canvas, river, dark) {
         ),
       );
       clip(this.side, () => {
-        haze(76, -12, 97, 17, 0.04, p.ink, 0.47);
+        haze(76, -12, 97, 17, 0.04, p.ink, 0.32);
         haze(279, -10, 86, 9, -0.06, p.rail, 0.4);
         for (let i = 0; i < 138; i++) {
           const q = seam(rand(), rand());
@@ -337,26 +341,26 @@ export function createBoatArt(canvas, river, dark) {
             q[1] += range(-0.26, 0.26) + u * range(-0.55, 0.55);
             return q;
           });
-          line(pts, range(0.12, 1.24), i % 3 ? p.ink : p.rail, range(0.05, 0.32));
+          line(pts, range(0.12, 1.24), i % 3 ? p.ink : p.rail, range(0.025, 0.19));
         }
         for (const v of [0.26, 0.66]) {
           const path = samples(100, (t) => seam(v, t));
-          line(path, 1.22, p.ink, 0.31);
+          line(path, 1.1, p.ink, 0.22);
           line(
             path.map(([x, y]) => [x, y + 0.83]),
             0.49,
             p.rail,
-            0.81,
+            0.49,
           );
         }
         for (const t of [0.04, 0.08, 0.21, 0.47, 0.72, 0.91, 0.97]) {
           const a = seam(0.03, t),
             b = seam(0.99, t + 0.021);
-          line([a, b], 0.78, p.ink, 0.5);
-          for (const v of [0.18, 0.48, 0.81]) dot(...mix(a, b, v), 0.65, 0.49, p.ink, 0.77);
+          line([a, b], 0.72, p.ink, 0.31);
+          for (const v of [0.18, 0.48, 0.81]) dot(...mix(a, b, v), 0.65, 0.49, p.ink, 0.52);
         }
       });
-      line(this.base, 1.4, p.dark, 0.56);
+      line(this.base, 1.2, p.dark, 0.4);
       brush(
         [
           [0, -37, 1.2],
@@ -424,7 +428,8 @@ export function createBoatArt(canvas, river, dark) {
               0.56,
             );
           }
-          haze(193, -25, 129, 14, 0, p.ink, 0.7);
+          haze(193, -25, 129, 14, 0, p.ink, 0.48);
+          haze(265, -27, 65, 10, 0, p.rail, 0.65);
           haze(114, -24, 52, 6, 0, p.dark, 0.72);
         }
       });
@@ -432,15 +437,15 @@ export function createBoatArt(canvas, river, dark) {
   }
   // 篷脚取自同一截面的两舷，竹弓上的角度决定篾片的位置及缩短量。
   class BoatCanopy {
-    stations = [0, 0.045, 0.24, 0.46, 0.49, 0.71, 0.93, 1];
+    stations = [0, 0.045, 0.21, 0.43, 0.49, 0.71, 0.89, 1];
     constructor(hull) {
       this.hull = hull;
     }
     bow(s, u) {
-      const t = 0.438 + s * 0.337,
+      const t = 0.444 + s * 0.358,
         ang = PI * u;
       const q = this.hull.rail(t, -Math.cos(ang));
-      q[1] -= (77 + 1.45 * Math.sin(PI * s)) * Math.sin(ang);
+      q[1] -= (79 + 0.9 * Math.sin(PI * s) + 0.48 * Math.sin(23 * s)) * Math.sin(ang);
       return q;
     }
     hoop(s, a = 0, b = 1) {
@@ -452,14 +457,8 @@ export function createBoatArt(canvas, river, dark) {
     inside() {
       for (const s of [1, 0.71, 0.46, 0.24, 0]) {
         const pts = this.hoop(s, 0, 0.51);
-        line(pts, 1.86, p.wood, 0.8);
-
-          line(
-            pts.map(([x, y]) => [x - 0.6, y]),
-            0.66,
-            p.rail,
-            0.96,
-          );
+        line(pts, 1.86, p.dark, 0.64);
+        line(pts.map(([x, y]) => [x - 0.6, y]), 0.66, p.rail, 0.88);
       }
       {
         const shade = polygon([
@@ -468,7 +467,7 @@ export function createBoatArt(canvas, river, dark) {
           ...this.hoop(0.35, 0.5, 0.32),
           ...this.run(0.32, 0, 0.35).reverse(),
         ]);
-        fill(shade, p.dark, 0.68);
+        fill(shade, p.dark, 0.53);
         for (let i = 0; i < 45; i++) {
           const s = range(0, 0.35);
           line(this.hoop(s, range(0.33, 0.42), 0.52), range(0.25, 1.25), i % 3 ? p.wood : p.ink, 0.45);
@@ -476,10 +475,12 @@ export function createBoatArt(canvas, river, dark) {
       }
     }
     draw() {
+      // 篷席下沿参差，船尾露出竹弓。留出灯光沿弧面透下来的空处。
+      const hem = (s) => 0.959 - 0.021 * s ** 4 + 0.003 * Math.sin(31 * s) + 0.002 * Math.sin(122 * s);
       const roof = polygon([
-        ...this.hoop(0, 0.48, 1),
-        ...this.run(1),
-        ...this.hoop(1, 0.48, 1).reverse(),
+        ...this.hoop(0, 0.48, hem(0)),
+        ...samples(109, s => this.bow(s, hem(s))),
+        ...this.hoop(1, 0.48, hem(1)).reverse(),
         ...this.run(0.48).reverse(),
       ]);
       {
@@ -499,8 +500,8 @@ export function createBoatArt(canvas, river, dark) {
           ),
         );
         clip(roof, () => {
-          haze(186, -64, 34, 64, -0.28, p.ink, 0.28);
-          haze(255, -49, 53, 28, -0.11, p.rail, 0.59);
+          haze(186, -64, 34, 64, -0.28, p.ink, 0.33);
+          haze(262, -52, 67, 42, -0.11, p.white, state.dark ? 0.14 : 0.76);
           haze(247, -91, 44, 12, 0, p.ink, 0.25);
           // 弧面用不等长的经篾擦出，横向压条仅局部见光。
           for (let i = 0; i < 570; i++) {
@@ -511,7 +512,7 @@ export function createBoatArt(canvas, river, dark) {
               const a = this.bow(s + 0.0028 * Math.sin(t * 4 + i), lerp(u, v, t));
               return add(a, [range(-0.22, 0.22), range(-0.15, 0.15)]);
             });
-            line(str, range(0.1, 1.13), i % 3 ? p.ink : p.white, range(0.035, 0.235));
+            line(str, range(0.1, 1.13), i % 3 ? p.ink : p.white, range(0.023, 0.142));
           }
           for (let i = 0; i < 245; i++) {
             const s = rand(),
@@ -520,12 +521,12 @@ export function createBoatArt(canvas, river, dark) {
               this.run(u, s, Math.min(1, s + rand() * 0.32)),
               range(0.12, 0.67),
               i % 2 ? p.white : p.ink,
-              range(0.04, 0.21),
+              range(0.035, 0.18),
             );
           }
-          for (const u of [0.57, 0.74, 0.94]) {
-            line(this.run(u), 1.05, p.dark, 0.48);
-            line(this.run(u + 0.004), 0.63, p.rail, 0.97);
+          for (const u of [0.57, 0.69, 0.86]) {
+            line(this.run(u), 0.96, p.dark, 0.31);
+            line(this.run(u + 0.004), 0.63, p.rail, 0.68);
           }
           for (let i = 0; i < 950; i++) {
             const pt = this.bow(rand(), range(0.49, 1));
@@ -537,18 +538,18 @@ export function createBoatArt(canvas, river, dark) {
         const pts = this.hoop(s, 0.48, 1);
         line(
           pts,
-          s === 0 || s === 1 ? 2.4 : 1.36,
+          s === 0 || s === 1 ? 2.25 : 1.22,
           p.dark,
-          s === 0 ? 0.91 : 0.68,
+          s === 0 ? 0.86 : s === 1 ? 0.58 : 0.26,
         );
 
         line(
           pts.map(([x, y]) => [x + 0.69, y]),
           0.74,
           p.rail,
-          0.84,
+          0.58,
         );
-        for (const u of [0.57, 0.74, 0.94, 0.985]) {
+        for (const u of [0.57, 0.69, 0.86, 0.985]) {
           const [x, y] = this.bow(s, u);
           for (let i = -1; i <= 1; i++)
             line(
@@ -558,14 +559,25 @@ export function createBoatArt(canvas, river, dark) {
               ],
               0.45,
               i ? p.wood : p.rail,
-              0.91,
+              0.66,
             );
         }
         const foot = this.bow(s, 1);
         dot(...foot, 1.16, 1.63, p.ink, 0.72);
       }
       {
-        for (const u of [0.49, 0.995]) line(this.run(u), 1.16, p.dark, 0.76);
+        line(this.run(0.49), 1.1, p.dark, 0.45);
+        line(samples(109, s => this.bow(s, hem(s))), 0.88, p.wood, 0.46);
+        for (let i = 0; i < 37; i++) {
+          const s = hash(i, 17, 4);
+          const [x, y] = this.bow(s, hem(s));
+          line([[x, y - 1], [x + s, y + 1 + 4 * hash(i, 7, 5)]], 0.48, p.wood, 0.69);
+        }
+        // 篷口探出的短篾沿半圆弧向内垂落。
+        for (let i = 0; i < 16; i++) {
+          const [x, y] = this.bow(0, 0.32 + i * 0.017);
+          line([[x, y], [x - 4, y + 3 + hash(i, 7, 6) * 8]], 0.71, p.wood, 0.63);
+        }
         for (let i = 0; i < 54; i++) {
           const s = rand();
           line(this.hoop(s, 0.47, range(0.49, 0.55)), range(0.19, 0.62), p.dark, 0.61);
@@ -581,12 +593,13 @@ export function createBoatArt(canvas, river, dark) {
     draw() {
       c.save();
       c.translate(...this.seat);
+      c.transform(0.985, 0, 0.028, 1.015, -1, 0);
       // 面朝船首，衣领、宽袖与屈膝分别落笔。
       const cloth = (nodes, paint, alpha = 0.88) => {
         const path = polygon(curve(nodes, true, 0.72));
         {
           fill(path, paint, 1);
-          edge(path, p.dark, 0.54, alpha);
+          edge(path, p.dark, 0.48, alpha);
         }
         return path;
       };
@@ -599,10 +612,10 @@ export function createBoatArt(canvas, river, dark) {
           [-13, -18],
           [-7, -31],
           [1, -39],
-          [9, -40],
-          [15, -36],
-          [18, -25],
-          [20, -13],
+          [9, -41],
+          [15, -37],
+          [20, -25],
+          [21, -13],
           [25, -3],
           [29, 1],
           [21, 2],
@@ -616,14 +629,15 @@ export function createBoatArt(canvas, river, dark) {
           [
             [0, p.silk],
             [0.32, p.robe],
-            [0.64, p.plank],
+            [0.64, p.robe],
             [1, p.silk],
           ],
         ),
       );
 
         clip(robe, () => {
-          haze(6, -26, 9, 18, 0.45, p.dark, 0.5);
+          haze(6, -26, 13, 22, 0.45, p.dark, 0.39);
+          haze(17, -21, 6, 19, -0.28, p.silk, 0.68);
           haze(-16, -6, 21, 8, 0, p.silk, 0.5);
           for (let i = 0; i < 100; i++) {
             let x = range(-19, 21),
@@ -641,8 +655,8 @@ export function createBoatArt(canvas, river, dark) {
         });
       cloth(
         [
-          [-4, -47],
-          [-3, -51],
+          [-3, -47],
+          [-2, -51],
           [2, -54],
           [8, -52],
           [10, -46],
@@ -652,35 +666,35 @@ export function createBoatArt(canvas, river, dark) {
           [2, -41],
           [-2, -41],
           [-3, -44],
-          [-5, -45],
+          [-4.5, -45.5],
         ],
         p.skin,
       );
       cloth(
         [
-          [-5, -49],
-          [-4, -54],
-          [1, -57],
-          [8, -56],
+          [-3, -50],
+          [-1, -54],
+          [2, -56],
+          [8, -55],
           [11, -51],
           [10, -46],
           [8, -42],
-          [5, -42],
-          [3, -48],
-          [1, -48],
+          [4, -42],
+          [2, -47],
+          [0.5, -48],
           [0, -45],
-          [-1, -48],
+          [-1, -47],
         ],
         p.ink,
       );
       cloth(
         [
-          [4, -56],
-          [5, -60],
-          [9, -62],
-          [12, -60],
-          [11, -56],
-          [9, -54],
+          [5, -55],
+          [5, -59],
+          [8, -61],
+          [11, -59],
+          [10, -56],
+          [8, -54],
         ],
         p.ink,
       );
@@ -698,11 +712,11 @@ export function createBoatArt(canvas, river, dark) {
       cloth(
         [
           [-26, -10],
-          [-34, -12],
-          [-36, -14],
-          [-34, -14],
-          [-31, -13],
-          [-27, -14],
+          [-33, -11],
+          [-35, -14],
+          [-34, -16],
+          [-32, -13],
+          [-27, -13],
           [-24, -12],
         ],
         p.skin,
@@ -713,9 +727,9 @@ export function createBoatArt(canvas, river, dark) {
           [-10, -24],
           [-15, -18],
           [-23, -15],
-          [-28, -15],
-          [-29, -9],
-          [-26, -2],
+          [-27, -16],
+          [-29, -8],
+          [-24, -1],
           [-16, 0],
           [-7, -3],
           [-1, -13],
@@ -790,13 +804,12 @@ export function createBoatArt(canvas, river, dark) {
           [21, 0, 0.18],
         ],
       ]) {
-        brush(path, p.ink, 0.68);
-
-          brush(
-            path.map(([x, y, w]) => [x + 0.81, y + 0.67, w]),
-            p.silk,
-            0.74,
-          );
+        brush(path, p.ink, 0.58);
+        brush(
+          path.map(([x, y, w]) => [x + 0.81, y + 0.67, w]),
+          p.silk,
+          0.62,
+        );
       }
       {
         brush(
@@ -836,17 +849,21 @@ export function createBoatArt(canvas, river, dark) {
           p.silk,
           0.89,
         );
-        dot(-2.6, -47, 0.61, 0.25, p.ink, 0.8);
+        dot(-2.35, -47, 0.49, 0.22, p.ink, 0.74);
+        line([[-1, -48], [-1.4, -45], [0, -43]], 0.51, p.ink, 0.82);
+        line([[-32, -11], [-33, -9], [-36, -8]], 0.69, p.dark, 0.76);
+        line([[11, -6], [15, -4], [17, -8], [17, -13]], 0.64, p.dark, 0.72);
+        line([[-5, -10], [1, -8], [4, -3]], 0.58, p.dark, 0.73);
       }
       c.restore();
     }
   }
   class BoatOar {
     constructor(hull) {
-      this.pin = hull.rail(0.854);
+      this.pin = add(hull.rail(0.854), [0, -4]);
       this.end = [382, 1.4];
       this.dir = unit(sub(this.end, this.pin));
-      this.start = add(this.pin, mul(this.dir, -42));
+      this.start = add(this.pin, mul(this.dir, -41));
       this.blade = add(this.end, mul(this.dir, -33));
     }
     draw() {
@@ -862,8 +879,9 @@ export function createBoatArt(canvas, river, dark) {
         q(this.start, 0, -1.35),
         q(this.blade, 0, -1.06),
         q(this.blade, 9, -2.52),
-        q(this.end, -1, -3.15),
-        q(this.end, 0, 2),
+        q(this.end, -5, -2.42),
+        q(this.end, 1, 0.5),
+        q(this.end, -4, 2),
         q(this.blade, 10, 2.7),
         q(this.blade, 0, 1.35),
         q(this.start, 0, 1.12),
@@ -894,7 +912,7 @@ export function createBoatArt(canvas, river, dark) {
   }
   class BoatLantern {
     constructor(hull) {
-      this.base = hull.rail(0.836, 0.11);
+      this.base = hull.rail(0.817, 0.11);
       this.tip = [333, -130];
       const [x, y] = this.base;
       this.post = [
@@ -984,15 +1002,15 @@ export function createBoatArt(canvas, river, dark) {
             [-8, 25],
             [8, 25],
             [
-              [0, '#cc9154'],
+              [0, state.dark ? '#cc9154' : '#dbc7a3'],
               [0.17, p.lamp],
               [0.48, '#fff8da'],
               [0.84, p.lamp],
-              [1, '#ce8e4a'],
+              [1, state.dark ? '#ce8e4a' : '#ddc8a4'],
             ],
           ),
         );
-        haze(0, 30, 7.2, 12, 0, '#fffdeb', 0.95);
+        haze(0, 30, 9.6, 14, 0, '#fffdeb', 0.95);
         edge(shell, p.wood, 0.45, 0.71);
         for (let i = -2; i <= 2; i++)
           line(
@@ -1068,63 +1086,102 @@ export function createBoatArt(canvas, river, dark) {
     }
   }
   const boat = new Boat();
+  // 山脊湿墨与渗边共用细纹场，只在静景上叠染，透明底也保留山脚的空隙。
+  const fibres = new Float32Array(256 * 256);
+  for (let i = 0; i < fibres.length; i++) {
+    const x = i & 255, y = i >> 8;
+    fibres[i] = noise(x * 0.173, y * 0.21, 61) * 0.59 + hash(x, y, 62) * 0.41;
+  }
+  function slopeWash(points, floor, min, weight, seed, stone) {
+    const left = Math.floor(points[0][0]);
+    const top = Math.floor(min) - 4;
+    const w = Math.ceil(points.at(-1)[0]) - left;
+    const h = floor - top;
+    const sheet = surface(w, h);
+    const wash = sheet.createImageData(w, h);
+    const rgb = parseInt((stone ? p.land : p.stone).slice(1), 16);
+    const depth = Math.min(h, stone ? 102 : 153);
+    for (let col = 0, i = 0; col < w; col++) {
+      const x = left + col;
+      while (i + 1 < points.length && points[i][0] < x) i++;
+      const y0 = points[i][1];
+      const run = floor - y0;
+      if (run <= 0) continue;
+      // 顶部以山势定浓淡，坡脚的云带横向延伸，避开等距描边。
+      const pool = noise(x * 0.016, seed, 17);
+      const reach = Math.min(run, depth * (0.65 + pool * 0.53));
+      const tone = weight * points[i][2] * smooth(run / (stone ? 31 : 55)) * (stone ? 0.56 : 0.98);
+      const cloud = 0.026 * x + 0.004 * y0;
+      // 大尺度云气隔八行取样，细纹逐像素着墨。
+      const first = Math.floor(y0) - 3;
+      let wet = noise(cloud + first * 0.012, first * 0.026, seed);
+      let step = 0;
+      for (let y = first; y < y0 + reach; y++, wet += step) {
+        if ((y - first) % 8 === 0) {
+          step = (noise(cloud + (y + 8) * 0.012, (y + 8) * 0.026, seed) - wet) / 8;
+        }
+        const t = (y - y0) / reach;
+        const tooth = fibres[((y & 255) << 8) | ((x + seed) & 255)];
+        const edge = smooth((y - y0 + 3 * tooth) / 2.8);
+        const fog = 1 - smooth(t + (wet - 0.5) * 0.26);
+        const ink = edge * fog * (0.39 + 0.58 * wet + 0.74 * tooth);
+        const k = ((y - top) * w + col) * 4;
+        wash.data[k] = rgb >> 16;
+        wash.data[k + 1] = (rgb >> 8) & 255;
+        wash.data[k + 2] = rgb & 255;
+        wash.data[k + 3] = 255 * tone * ink;
+      }
+    }
+    sheet.putImageData(wash, 0, 0);
+    c.globalAlpha = 1;
+    c.drawImage(sheet.canvas, left, top);
+  }
+
   // 远山的轮廓逐层退入纸色。岸、亭、芦苇各自拥有局部坐标。
   function ridge(nodes, floor, weight, seed, stone = false) {
     rand = randomFor('shore' + seed);
     weight *= state.dark ? (stone ? 0.66 : 0.48) : stone ? 0.76 : 0.64;
-    const points = curve(nodes, false, 1.35).map(([x, y], i) => {
+    const points = curve(nodes, false, 1.35).map(([x, y]) => {
       const grain =
         (noise(x * 0.025, seed, 3) - 0.5) * 10 + (noise(x * 0.15, seed, 9) - 0.5) * 4 + range(-1.1, 1.1);
       const left = nodes[0][0],
         right = nodes.at(-1)[0];
+      // 两段岩台交界只退墨，不把两端弯到坡底形成交叉的尖角。
       const fade = Math.min(
-        left < 0 ? 1 : smooth((x - left) / 102),
-        right > 1672 ? 1 : smooth((right - x) / 121),
+        left < 0 ? 1 : smooth((x - left) / (stone ? 114 : 206)),
+        right > 1672 ? 1 : smooth((right - x) / 155),
       );
-      return [x, lerp(floor + 6, y + grain * (stone ? 1.36 : 1), fade)];
+      return [x, y + grain * (stone ? 1.1 : 1), fade];
     });
     const min = Math.min(...points.map((q) => q[1])),
       height = floor - min;
     const path = polygon([...points, [points.at(-1)[0], floor], [points[0][0], floor]]);
     const ink = stone ? p.land : p.stone;
+    slopeWash(points, floor, min, weight, seed, stone);
     clip(path, () => {
-      fill(
-        path,
-        grad(
-          [0, min],
-          [0, floor],
-          [
-            [0, ink],
-            [0.42, p.hill + '88'],
-            [0.84, p.hill + '21'],
-            [1, p.hill + '00'],
-          ],
-        ),
-        weight,
-      );
       for (let i = 0; i < points.length * 1.82; i++) {
-        const [x, y] = points[Math.floor(rand() * points.length)],
+        const [x, y, fade] = points[Math.floor(rand() * points.length)],
           v = rand() ** 1.65;
-        const a = weight * (1 - v) * rand() * clamp((floor - y) / 48);
+        const a = weight * fade * (1 - v) * rand() * clamp((floor - y) / 48);
         const depth = y + (floor - y) * v;
-        dot(x, depth, range(3, 20), range(0.65, 8), i % 5 ? ink : p.paper, a * 0.18, range(-1.2, 0.8));
+        dot(x, depth, range(1, 9), range(0.65, 5), i % 5 ? ink : p.paper, a * 0.16, range(-1.2, 0.8));
         if (i % 4 === 0)
           line(
             [
               [x, depth],
-              [x - 6, depth + 7],
-              [x - 10, depth + 14],
+              [x - 2, depth + 3],
+              [x - 1 - 8 * v, depth + 4 + v * 9],
             ],
-            range(0.37, 3),
+            range(0.3, 1.9),
             ink,
-            a * 0.16,
+            a * 0.11,
           );
       }
     });
-    for (const [j, [x, y]] of points.entries()) {
-      const v = clamp((floor - y) / height);
-      dot(x, y + 2, range(0.8, 5.4), range(0.75, 5), ink, weight * v * range(0.12, 0.55));
-      if (j % 5 === 1) haze(x, y + 13, range(6, 28), range(4, 21), -0.6, ink, weight * v * 0.38);
+    for (const [j, [x, y, fade]] of points.entries()) {
+      const v = fade * clamp((floor - y) / height) * noise(x * 0.046, y * 0.02, seed);
+      dot(x, y + 1, range(0.56, 3.5), range(0.5, 4.1), ink, weight * v * range(0.1, 0.67));
+      if (j % 5 === 1) haze(x, y + 9, range(6, 28), range(4, 21), -0.6, ink, weight * v * 0.22);
     }
     return points;
   }
@@ -1134,7 +1191,7 @@ export function createBoatArt(canvas, river, dark) {
     const ink = p.land,
       grey = p.stone,
       a = alpha * (state.dark ? 0.66 : 0.87);
-    const spread = range(0.78, 1.13);
+    const spread = range(1.03, 1.29);
     const bend = range(-0.073, 0.073);
     const trunk = curve(
       [
@@ -1166,25 +1223,25 @@ export function createBoatArt(canvas, river, dark) {
     }
     function leaves(tip, r, angle, k) {
       const tone = range(0.53, 0.97) * k * (state.dark ? 0.49 : 0.64);
-      haze(...tip, r * 1.71, r * 0.89, angle, grey, a * tone * 0.56);
+      haze(...tip, r * 1.31, r * 0.65, angle, grey, a * tone * 0.21);
       for (let i = 0; i < 4; i++) {
         const sx = range(-0.98, 0.98) * r,
           sy = sx * angle + range(-0.47, 0.47) * r;
         const center = add(tip, [sx, sy]);
         const size = r * range(0.32, 0.66);
-        dot(...center, size, size * 0.53, grey, a * tone * range(0.1, 0.29), angle);
+        dot(...center, size, size * 0.53, grey, a * tone * range(0.06, 0.17), angle);
         for (let j = 0; j < 9; j++) {
           const u = range(-1, 1),
             v = range(-0.57, 0.57);
           const [px, py] = add(center, [u * size, (v + angle * u) * size]);
-          const w = range(0.055, 0.194) * r;
+          const w = range(0.059, 0.168) * r;
           dot(
             px,
             py,
             w,
             w * range(0.31, 0.73),
             j === 0 ? p.paper : ink,
-            a * tone * range(0.37, 1.12),
+            a * tone * range(0.58, 1.48),
             angle + range(-0.66, 0.66),
           );
           if (j === 2) blot(px + w * 0.75, py - w * 0.4, w * 0.69, ink, a * tone * 0.65);
@@ -1253,7 +1310,7 @@ export function createBoatArt(canvas, river, dark) {
     c.save();
     c.translate(x, y);
     const ink = p.land;
-    for (const dx of [-19, -12, 12, 19]) {
+    for (const dx of [-15, -10, 10, 15]) {
       line(
         [
           [dx, 0],
@@ -1358,19 +1415,24 @@ export function createBoatArt(canvas, river, dark) {
       true,
     );
     for (const [i, [x, y, h, lean, a]] of [
-      [25, 511, 57, -12, 0.26],
-      [65, 518, 64, 7, 0.31],
-      [102, 527, 151, 9, 0.38],
-      [142, 536, 96, 16, 0.47],
-      [162, 541, 75, -10, 0.42],
-      [186, 542, 128, 43, 0.55],
-      [244, 539, 54, -6, 0.43],
+      [25, 517, 62, -3, 0.22],
+      [79, 523, 65, 2, 0.26],
+      [101, 527, 134, 16, 0.41],
+      [149, 547, 102, 27, 0.49],
+      [169, 544, 79, -7, 0.38],
+      [185, 545, 127, 54, 0.53],
+      [215, 541, 60, -6, 0.38],
       [355, 552, 34, 6, 0.48],
       [383, 559, 41, -10, 0.52],
       [460, 567, 21, 3, 0.41],
     ].entries())
       tree(x, y, h, lean, i, a);
+    // 岸边疏树与低坡在雾里相接。
+    tree(115, 525, 110, -32, 41, 0.24);
+    haze(23, 501, 92, 48, 0, p.stone, 0.12);
+    haze(176, 459, 40, 32, -0.28, p.land, 0.16);
     pavilion(303, 543);
+    haze(304, 544, 61, 23, 0.08, p.stone, 0.16);
     rand = randomFor('bank');
     for (let j = 0; j < 680; j++) {
       const t = rand(),
@@ -1379,22 +1441,44 @@ export function createBoatArt(canvas, river, dark) {
       dot(
         x,
         y,
-        range(1, 13),
-        range(0.5, 3.2),
+        range(0.7, 6),
+        range(0.5, 2.5),
         j % 5 ? p.land : p.white,
-        range(0.04, 0.24) * (1 - t * 0.8),
+        range(0.03, 0.17) * (1 - t * 0.8),
         range(-0.45, 0.45),
       );
     }
+    const stream = rand;
+    rand = randomFor('shingle');
+    // 岸脚碎石露出水面，亭下留一小段斜向的浅滩。
+    for (const [x, y, w, h] of [
+      [48, 541, 153, 33], [148, 554, 52, 18], [323, 556, 72, 14],
+      [67, 563, 171, 23], [283, 566, 54, 15],
+      [387, 566, 87, 10], [495, 574, 108, 5],
+    ]) haze(x, y, w, h, 0.12, p.land, state.dark ? 0.14 : 0.18);
+    for (const [x, y, w, angle] of [
+      [118, 545, 31, 0.26], [164, 555, 27, 0.16], [212, 548, 22, 0.12],
+      [268, 570, 29, 0.28], [351, 558, 20, 0.31], [467, 575, 38, 0.04],
+    ]) {
+      for (let i = 0; i < 27; i++) {
+        const dx = range(-w, w);
+        dot(x + dx, y + dx * angle + range(-3, 3), range(0.6, 5.2), range(0.35, 2.5),
+          i % 6 ? p.land : p.paper, range(0.05, 0.27), angle + range(-0.42, 0.45));
+      }
+    }
+    // 浅滩一直没入水线，避免岸与倒影之间出现一条空白。
+    haze(109, 573, 231, 15, 0.006, p.stone, 0.14);
+    haze(379, 577, 164, 6, 0, p.stone, 0.12);
+    rand = stream;
     for (let i = 0; i < 190; i++) {
       const x = rand() * 560;
       dot(
         x,
         579 + rand() ** 2 * 37,
-        range(1, 69),
-        range(0.15, 1.31),
+        range(1, 42),
+        range(0.15, 1.02),
         i % 3 ? p.stone : p.white,
-        rand() * 0.095,
+        rand() * 0.042,
       );
     }
   }
@@ -1449,13 +1533,13 @@ export function createBoatArt(canvas, river, dark) {
     for (let j = 0; j < tufts; j++) {
       const t = (j + rand() * 0.95) / tufts;
       const a = axis(t);
-      const span = length * range(0.13, 0.4) * (1 - 0.58 * t);
-      const spread = range(-1, 1.32);
-      const tip = add(a, [span, span * (range(-0.04, 0.31) + t * 0.21 + spread * 0.46)]);
-      const mid = add(mix(a, tip, 0.49), [0, -span * range(0.12, 0.36)]);
-      const strength = opacity * range(0.27, 0.66);
-      const w = span * range(0.106, 0.194);
-      haze(...mid, span * 0.62, w * 1.32, Math.atan2(tip[1] - a[1], span), gold, strength * 0.5);
+      const span = length * range(0.24, 0.5) * (1 - 0.51 * t);
+      const spread = range(-0.84, 1.27);
+      const tip = add(a, [span, span * (range(-0.1, 0.27) + t * 0.31 + spread * 0.52)]);
+      const mid = add(mix(a, tip, 0.49), [0, -span * range(0.13, 0.29)]);
+      const strength = opacity * range(0.21, 0.56);
+      const w = span * range(0.068, 0.126);
+      haze(...mid, span * 0.62, w, Math.atan2(tip[1] - a[1], span), gold, strength * 0.31);
       brush(
         [
           [...a, 0.27],
@@ -1537,14 +1621,14 @@ export function createBoatArt(canvas, river, dark) {
     c.restore();
   }
   function reeds(x, y, height, lean, opacity, flower = true) {
-    const color = state.dark ? '#9da89c' : '#4b503e';
+    const color = state.dark ? '#a6b1a2' : '#4b503e';
     const root = [x, y],
       top = [x + lean, y - height];
     const bend = range(0.07, 0.22) * height;
     const a = add(root, [lean * 0.17 - bend * 0.39, -height * 0.47]),
       b = add(top, [-lean * 0.26 - bend, height * 0.18]);
     const stalk = (t) => cubic(root, a, b, top, t);
-    const width = range(1.32, 2.29) * Math.min(1, height / 95);
+    const width = range(1.41, 2.42) * Math.min(1, height / 95);
     const stem = samples(8, (t) => [...stalk(t), width * (1 - t * 0.79)]);
     const parts = [];
     function stroke(nodes, alpha, highlight, joint, delay) {
@@ -1562,20 +1646,20 @@ export function createBoatArt(canvas, river, dark) {
       flower && [stem.slice(1).map(([x, y]) => [x + 0.64, y]), 0.38, p.rail, opacity * 0.52],
     );
     // 叶片从真实茎节分出，叶腹偏向根部，笔锋顺风舒展。
-    const count = flower ? 4 : 3;
+    const count = flower ? 4 : 2;
     for (let j = 0; j < count; j++) {
-      const u = (j + range(0.45, 0.93)) * (flower ? 0.135 : 0.194);
+      const u = (j + range(0.45, 0.93)) * (flower ? 0.135 : 0.234);
       const pt = stalk(u),
         side = j % 2 && lean < height * 0.48 ? -1 : 1;
       const span = height * range(0.38, 0.83) * (side < 0 ? 0.75 : 1) * (1 - 0.37 * u);
       const raise = Math.min(span * 0.81, height * range(0.22, 0.56));
-      const tip = add(pt, [span * side, range(-1.12, 0.24) * raise]);
+      const tip = add(pt, [span * side, range(-0.95, 0.33) * raise]);
       const p1 = add(pt, [side * span * range(0.15, 0.36), -raise * range(0.72, 1.35)]);
       const p2 = add(tip, [-side * span * range(0.28, 0.54), -raise * range(0.15, 0.67)]);
-      const belly = range(1.21, 3.53) * Math.min(1, height / 87);
+      const belly = range(1.48, 4.19) * Math.min(1, height / 87);
       const blade = samples(12, (t) => [
         ...cubic(pt, p1, p2, tip, t),
-        0.048 + belly * Math.sin(PI * t) ** 0.82 * (1.47 - t),
+        0.048 + belly * Math.sin(PI * t) ** 1.1 * (1.47 - t) * (0.84 + 0.35 * Math.sin(9 * t + j)),
       ]);
       const tint = opacity * range(0.49, 0.95);
       const highlight = belly > 2.3 && [
@@ -1594,8 +1678,8 @@ export function createBoatArt(canvas, river, dark) {
     plume(
       top,
       unit(sub(top, b)),
-      Math.min(100, height * range(0.49, 0.76)),
-      range(-0.21, 0.106) * height,
+      Math.min(90, height * range(0.53, 0.76)),
+      range(-0.18, -0.058) * height,
       opacity,
     );
     tallReeds.push({ root, top, matrix, color, parts, phase: height * 0.09, head: c.canvas });
@@ -1609,13 +1693,13 @@ export function createBoatArt(canvas, river, dark) {
       return y;
     }
     const clumps = [
-      [20, 58, 12, 96],
-      [108, 25, 4, 66],
-      [251, 29, 6, 92],
-      [309, 19, 4, 62],
-      [379, 50, 6, 56],
-      [541, 36, 8, 62],
-      [626, 32, 3, 38],
+      [20, 58, 6, 102],
+      [108, 25, 3, 75],
+      [251, 29, 3, 91],
+      [309, 19, 2, 68],
+      [379, 50, 3, 62],
+      [541, 36, 4, 65],
+      [626, 32, 2, 39],
     ];
     for (const [x, span, count, h] of clumps) {
       rand = randomFor('sedge' + x);
@@ -1626,7 +1710,7 @@ export function createBoatArt(canvas, river, dark) {
           px,
           py + range(0.5, 4),
           h * range(0.38, 1.26),
-          range(-0.24, 0.77) * h,
+          range(0.06, 0.84) * h,
           range(0.21, 0.52),
           false,
         );
@@ -1634,14 +1718,13 @@ export function createBoatArt(canvas, river, dark) {
       }
     }
     for (const [x, height, lean, alpha] of [
-      [-8, 115, 21, 0.39],
-      [8, 123, 52, 0.81],
-      [53, 119, 101, 0.72],
-      [111, 82, 63, 0.41],
-      [229, 101, 51, 0.38],
-      [250, 140, 124, 0.82],
-      [278, 91, 25, 0.47],
-      [350, 102, 107, 0.7],
+      [-8, 112, 21, 0.38],
+      [8, 128, 63, 0.74],
+      [76, 119, 84, 0.78],
+      [144, 62, 79, 0.36],
+      [229, 93, 51, 0.44],
+      [250, 132, 120, 0.82],
+      [350, 81, 131, 0.68],
     ]) {
       rand = randomFor('plume' + x);
       const y = ledge(x);
@@ -1666,10 +1749,10 @@ export function createBoatArt(canvas, river, dark) {
           [17, 812],
           [88, 789],
           [111, 795],
-          [161, 818],
-          [208, 823],
-          [266, 882],
-          [358, 928],
+          [161, 802],
+          [208, 811],
+          [266, 851],
+          [358, 881],
         ],
         935,
         0.68,
@@ -1678,13 +1761,13 @@ export function createBoatArt(canvas, river, dark) {
       ),
       ridge(
         [
-          [176, 924],
-          [247, 872],
+          [176, 900],
+          [247, 855],
           [297, 853],
-          [365, 882],
+          [365, 870],
           [518, 919],
-          [669, 903],
-          [801, 945],
+          [669, 909],
+          [838, 951],
         ],
         982,
         0.53,
@@ -1694,7 +1777,7 @@ export function createBoatArt(canvas, river, dark) {
       ridge(
         [
           [356, 963],
-          [478, 892],
+          [478, 899],
           [525, 903],
           [602, 932],
           [794, 944],
@@ -1708,6 +1791,36 @@ export function createBoatArt(canvas, river, dark) {
 
     for (let i = 0; i < 100; i++)
       dot(range(4, 549), range(893, 945), range(25, 138), range(6, 26), p.paper, rand() * 0.15);
+    rand = randomFor('sedge-rocks');
+    // 岩台仅在断面露出侧锋，以小块积墨压住芦苇根部。
+    for (const [x, y, scale] of [
+      [80, 793, 1], [159, 804, 0.72], [215, 818, 0.61],
+      [308, 858, 0.86], [406, 886, 0.67], [514, 905, 0.53], [654, 912, 0.5],
+    ]) {
+      c.save();
+      c.translate(x, y);
+      c.scale(scale, scale);
+      brush([[-46, 21, 0.12], [-12, 4, 3], [1, 0, 4.3], [29, 5, 1.5], [44, 15, 0.1]], p.land, 0.31, 0.78);
+      const rake = Math.sin(x) * 28;
+      brush([[1, 0, 0.5], [rake * 0.38, 7, 3.1], [rake, 22, 0.14]], p.stone, 0.13, 0.67);
+      for (let i = 0; i < 28; i++) {
+        const dx = range(-35, 32);
+        dot(dx, Math.abs(dx) * 0.22 + range(-3, 4), range(0.7, 4.1), range(0.5, 3.6),
+          i % 5 ? p.land : p.paper, range(0.08, 0.34), range(-1, 0.4));
+      }
+      c.restore();
+    }
+    for (const [x, y, w, slope] of [
+      [41, 812, 38, -0.3], [180, 815, 50, 0.18], [253, 856, 52, 0.28],
+      [339, 870, 63, 0.27], [432, 896, 49, 0.26], [512, 907, 45, 0.08],
+    ]) {
+      haze(x, y, w, 18, slope, p.land, 0.17);
+      for (let j = 0; j < 28; j++) {
+        const dx = range(-w, w);
+        dot(x + dx, y + slope * dx + range(-6, 6), range(0.8, 6), range(0.35, 3.2),
+          j % 4 ? p.land : p.paper, range(0.05, 0.21), slope + range(-0.22, 0.22));
+      }
+    }
     nearReeds(rocks);
   }
 
@@ -1718,53 +1831,61 @@ export function createBoatArt(canvas, river, dark) {
     bank.drawImage(canvas, 0, f + 380 * d, 680 * a, 200 * d, 0, 0, 680, 200);
     for (let i = 0; i < 91; i++) {
       const f = i / 91;
-      c.globalAlpha = (1 - f) ** 1.52 * range(0.08, 0.34);
+      c.globalAlpha = (1 - f) ** 0.96 * range(0.29, 0.39);
       c.drawImage(
         bank.canvas,
         0,
-        (198 - i * 1.96) * 1.25,
+        (198 - i * 1.54 + Math.sin(i * 0.91)) * 1.25,
         850,
         2.5,
-        range(-3, 3) * (1 + f * 2),
+        range(-0.9, 0.9) * (1 + f * 2) - 3,
         580 + i,
-        680,
-        1.18,
+        683,
+        1,
       );
     }
+    // 留白只在近水平线断续露出，不横贯树影。
+    for (const [x, y, w] of [[49, 582, 86], [212, 583, 114], [360, 587, 79], [462, 582, 48]]) {
+      dot(x, y, w, 0.84, p.white, state.dark ? 0.11 : 0.54);
+    }
   }
-  function mountains(stack, horizon, strength) {
-    if (strength <= 0) return;
+  function mountains(stack, horizon, compact, aspect) {
+    const strength = 1 - 0.28 * compact;
     const mountain = (nodes, floor, weight, seed) => ridge(nodes, floor, weight * strength, seed);
     c.save();
     if (stack) {
-      c.translate(0, 348);
-      c.scale(1, 0.46);
+      // 竖屏压低山带并向水平线收拢，给宿主上部留白。
+      const lift = Math.min(0.46, aspect);
+      c.translate(0, horizon - 610 * lift);
+      c.scale(1, lift);
     }
     mountain(
       [
-        [-25, 255],
-        [185, 260],
+        [111, 255],
+        [185, 276],
         [310, 202],
         [372, 224],
         [426, 209],
         [492, 234],
-        [625, 303],
+        [694, 302],
       ],
       333,
-      0.125,
+      0.093,
       52,
     );
     mountain(
       [
         [-21, 208],
-        [35, 178],
-        [112, 151],
-        [169, 171],
+        [35, 176],
+        [76, 165],
+        [106, 151],
+        [161, 167],
+        [196, 196],
         [218, 206],
         [247, 213],
         [328, 245],
         [453, 279],
-        [603, 322],
+        [652, 337],
       ],
       333,
       0.285,
@@ -1776,9 +1897,10 @@ export function createBoatArt(canvas, river, dark) {
         [80, 331],
         [161, 309],
         [226, 281],
-        [267, 287],
-        [307, 322],
-        [430, 370],
+        [267, 294],
+        [314, 330],
+        [365, 345],
+        [481, 372],
       ],
       404,
       0.175,
@@ -1802,7 +1924,8 @@ export function createBoatArt(canvas, river, dark) {
         [1430, 486],
         [1498, 447],
         [1552, 426],
-        [1601, 372],
+        [1583, 385],
+        [1619, 362],
         [1659, 371],
         [1725, 341],
       ],
@@ -1814,8 +1937,9 @@ export function createBoatArt(canvas, river, dark) {
     c.save();
     c.translate(0, horizon - 580);
     if (stack) {
-      c.translate(0, 221);
-      c.scale(1, 0.62);
+      const lift = Math.min(0.62, aspect);
+      c.translate(0, 580 * (1 - lift));
+      c.scale(1, lift);
     }
     mountain(
       [
@@ -1861,11 +1985,11 @@ export function createBoatArt(canvas, river, dark) {
     c.setTransform(d * sx, 0, 0, d * sy, 0, 0);
     {
       const horizon = stack ? lerp(632, 607, compact) : 580;
-      mountains(stack, horizon, 1 - compact);
+      mountains(stack, horizon, compact, sx / sy);
       c.setTransform(d, 0, 0, d, 0, 0);
       moon(
         w * (stack ? 0.82 : 0.725),
-        h * (stack ? lerp(0.485, 0.502, compact) : 0.146),
+        h * (stack ? lerp(0.485, 0.502, compact) : 0.122),
         Math.min(w * (stack ? 0.057 : 0.025), h * 0.046),
       );
       c.save();
@@ -1874,15 +1998,8 @@ export function createBoatArt(canvas, river, dark) {
       c.scale(k, k);
       c.translate(0, -580);
       bank();
-      if (stack) shoreEcho();
+      shoreEcho();
       c.restore();
-      if (!stack && k === sx) {
-        c.save();
-        c.scale(sx, sy);
-        c.translate(0, horizon - 580);
-        shoreEcho();
-        c.restore();
-      }
       c.save();
       const f = stack ? Math.min(w / lerp(1220, 1040, compact), h / 1630) : Math.min(sx, sy * 1.23);
       c.translate(0, h);
@@ -1899,9 +2016,9 @@ export function createBoatArt(canvas, river, dark) {
           reeds(
             -rand() * 481,
             range(-6, 17),
-            range(23, 132),
-            range(-12, 42),
-            range(0.05, 0.25),
+            range(29, 154),
+            range(24, 81),
+            range(0.08, 0.32),
             j % 5 === 0,
           );
         c.restore();
@@ -1910,12 +2027,12 @@ export function createBoatArt(canvas, river, dark) {
     c.setTransform(d * sx, 0, 0, d * sy, 0, 0);
     rand = randomFor('silence');
     for (const [x, y, a, b] of [
-      [241, 629, 172, 22],
+      [241, 616, 172, 23],
       [588, 667, 116, 16],
       [1441, 614, 214, 51],
       [1354, 685, 164, 21],
       [1193, 872, 334, 26],
-      [589, 827, 172, 23],
+      [849, 850, 251, 38],
     ]) {
       for (let j = 0; j < 54; j++) {
         const px = x + range(-a, a),
@@ -1958,7 +2075,7 @@ export function createBoatArt(canvas, river, dark) {
     c.translate(pivot, bob);
     c.rotate(roll);
     c.translate(-pivot, 0);
-    c.globalAlpha = state.dark ? 0.94 : 0.86;
+    c.globalAlpha = state.dark ? 0.94 : 0.79;
     c.drawImage(masterBoat, -margin, -149, 428, 162);
     c.translate(...boat.lamp.tip);
     c.rotate(swing);
@@ -1996,7 +2113,7 @@ export function createBoatArt(canvas, river, dark) {
     for (let y = 0; y < 132; y++) {
       const v = y / 132,
         twist = Math.sin(0.81 * y + t) * 1.7 + Math.sin(y * 1.69 + t * 0.82);
-      let shift = (0.97 + v * 2.38) * twist;
+      let shift = (0.67 + v * 2.11) * twist;
       for (const hit of active) {
         const age = t - hit.time;
         shift +=
@@ -2007,14 +2124,15 @@ export function createBoatArt(canvas, river, dark) {
       }
       const offset = drift + Math.sin(y * 0.47 + t) * 3,
         index = offset | 0;
-      const amp = (state.dark ? 0.71 : 0.64) * (1 - v) ** 1.18;
-      const row = 152 - y * 1.086 + twist;
+      const amp = (state.dark ? 0.72 : 0.79) * (1 - v) ** 0.9;
+      const row = 152 - y * 1.025 + twist;
+      const contrast = state.dark ? 0 : 0.36 * smooth((y - 15) / 21);
       for (let x = 0; x < 428; x++) {
         const i = (y * 428 + x) * 4,
           idx = y * 512 + x + index;
         const wave = field[idx] + (field[idx + 1] - field[idx]) * (offset - index);
-        const sx = Math.round(x - shift + wave * (9 + v * 11));
-        const sy = Math.round(row + (4.9 + v * 9) * wave);
+        const sx = Math.round(x - shift + wave * (6 + v * 7));
+        const sy = Math.round(row + (5.4 + v * 7) * wave);
         if (sx < 0 || sx >= 428 || sy < 0 || sy >= 171) {
           data[i + 3] = 0;
           continue;
@@ -2023,7 +2141,9 @@ export function createBoatArt(canvas, river, dark) {
         data[i] = pixels[j];
         data[i + 1] = pixels[j + 1];
         data[i + 2] = pixels[j + 2];
-        data[i + 3] = pixels[j + 3] * amp * clamp(0.69 + wave * 1.02 + twist * 0.062);
+        // 人影较深，船底被短波打断，篷影在长波里渐淡。
+        const strength = 1 + contrast * clamp((205 - pixels[j + 1]) / 85);
+        data[i + 3] = pixels[j + 3] * amp * strength * clamp(0.72 + wave * 1.04 + twist * 0.084);
       }
     }
     echo.putImageData(ghost, 0, 0);
@@ -2032,14 +2152,14 @@ export function createBoatArt(canvas, river, dark) {
     c.globalAlpha = 0.37;
     c.drawImage(echo.canvas, -margin - 3, 0.3, 434, 132);
     const [lx, ly] = point;
-    haze(lx, -ly * 0.79, 21, 47, 0, state.dark ? p.lamp : '#ebc28d', state.dark ? 0.13 : 0.32);
+    haze(lx, -ly * 0.79, 28, 59, 0, state.dark ? p.lamp : '#eac38c', state.dark ? 0.13 : 0.36);
     for (let j = 0; j < 78; j++) {
       const y = 32 + j * 1.26,
         phase = j * 3.72 + field[j * 512 + 105] * 4;
       const shine = 0.5 + 0.5 * Math.sin(1.38 * t + phase);
       const a = (0.059 + 0.66 * Math.exp(-(((y + ly * 0.81) / 36) ** 2))) * light * shine;
       const x = lx + Math.sin(phase) * 4 + Math.sin(0.63 * y + t) * 3;
-      const w = 2 + shine * 7;
+      const w = 2 + shine * 10;
       const ink = state.dark ? p.lamp : '#fffcf1';
       if (shine > 0.18) {
         const glint = [
@@ -2107,17 +2227,18 @@ export function createBoatArt(canvas, river, dark) {
     c.translate(x, y);
     c.scale(s, s);
     {
-      haze(182, 1, 212, 8, 0, p.ink, state.dark ? 0.78 : 0.38);
+      haze(182, 1, 212, 10, 0, p.ink, state.dark ? 0.78 : 0.45);
+      haze(212, 28, 278, 44, 0.015, p.stone, state.dark ? 0.045 : 0.12);
       reflection(time, point, light);
       for (let j = 0; j < 6; j++) {
-        const r = 165 + 22 * j + Math.sin(time * 0.81 + j) * 4;
+        const r = 165 + 27 * j + Math.sin(time * 0.81 + j) * 4;
         ring(
-          167 + Math.cos(j * 3) * 19,
-          2 + j * 0.41,
+          183 + 22 * j + Math.cos(j * 3) * 13,
+          2 + j * 1.26,
           r,
-          (state.dark ? 0.134 : 0.24) * (1 - j * 0.118),
+          (state.dark ? 0.16 : 0.32) * (1 - j * 0.125),
           j,
-          0.039 + 0.0048 * j,
+          0.042 + 0.008 * j,
         );
       }
       const wave = (time % 9) / 9;
