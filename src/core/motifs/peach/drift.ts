@@ -94,7 +94,8 @@ function sample(
     alpha *= 1 - ease((wet - 2) / 3);
     size *= 1 - flatten * 0.24;
   } else if (!water) alpha *= 1 - ease((wet + 1.38) / 1.38);
-  const resting = Math.round(angle / Math.PI) * Math.PI + 0.08;
+  const roll = wet > 0 ? Math.sin(1.55 * wet + id) * ease(wet / 0.7) : 0;
+  const resting = Math.round(angle / Math.PI) * Math.PI + 0.08 + 0.13 * roll;
   return {
     id,
     x,
@@ -104,7 +105,7 @@ function sample(
     alpha,
     wet,
     angle: lerp(angle, resting, flatten),
-    flip: lerp(face, face < 0 ? -0.32 : 0.32, flatten),
+    flip: lerp(face, (face < 0 ? -1 : 1) * (0.32 + 0.045 * roll), flatten),
   };
 }
 
@@ -172,6 +173,47 @@ export function drift(layout: Layout, flowers: Blossom[], p: Paint, branch: HTML
     }
     return items;
   }
+  // A few petals are already afloat when the painting opens. Each lane
+  // follows an uninterrupted stretch of the channel, in the bank's coordinates.
+  const lanes = [
+    [505, 896, 11, 19],
+    [764, 887, 13, 17],
+    [1177, 856, 15, 16],
+  ];
+  function floatingPetals(c: Ctx, ms: number) {
+    for (const [i, [start, level, period, size]] of lanes.entries()) {
+      const t = (ms / 1000 / period + 0.31 * i) % 1;
+      const x = start - 118 * t + 2 * Math.sin(12 * t),
+        y = level + 8 * t + 1.2 * Math.sin(15 * t + i);
+      if (!onWater(x, y, size * 0.55)) continue;
+      const [a, b] = screen(land, x, y);
+      if (a < -size * land.s || a > W + size * land.s) continue;
+      const opacity = 0.78 * ease(t * 7) * ease((1 - t) * 7);
+      const turn = Math.sin(9 * t + i) * 0.17 - 0.12;
+      c.save();
+      c.translate(a, b);
+      c.scale(land.s, land.s);
+      c.rotate(turn);
+      c.globalAlpha = opacity * 0.26;
+      c.fillStyle = p.white;
+      c.fillRect(-size * 0.42, 2, size * 1.36, 0.95);
+      c.globalAlpha = opacity;
+      c.scale(1, 0.39 + 0.07 * Math.sin(18 * t));
+      c.drawImage(
+        sprites.canvas,
+        64 * (i % 2),
+        0,
+        64,
+        64,
+        -size * 0.64,
+        -size * 0.64,
+        size * 1.28,
+        size * 1.28,
+      );
+      c.restore();
+    }
+  }
+
   function frame(c: Ctx, ms: number, still: boolean) {
     c.clearRect(0, 0, W, H);
     if (still) {
@@ -180,6 +222,7 @@ export function drift(layout: Layout, flowers: Blossom[], p: Paint, branch: HTML
       gusts.length = 0;
       return;
     }
+    floatingPetals(c, ms);
     latest = poses(ms);
     for (let i = gusts.length - 1; i >= 0; i--) if (ms / 1000 - gusts[i].born > 8) gusts.splice(i, 1);
     for (const near of [false, true]) {
@@ -214,17 +257,7 @@ export function drift(layout: Layout, flowers: Blossom[], p: Paint, branch: HTML
         c.rotate(angle);
         c.scale(1, Math.sign(flip || 1) * (0.13 + 0.87 * Math.abs(flip)));
         const w = size * 1.28;
-        c.drawImage(
-          sprites.canvas,
-          ((q.id & 1) + (flip < 0 ? 2 : 0)) * 64,
-          0,
-          64,
-          64,
-          -w / 2,
-          -w / 2,
-          w,
-          w,
-        );
+        c.drawImage(sprites.canvas, ((q.id & 1) + (flip < 0 ? 2 : 0)) * 64, 0, 64, 64, -w / 2, -w / 2, w, w);
         c.restore();
       }
       if (!near) {

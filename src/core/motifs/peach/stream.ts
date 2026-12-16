@@ -13,6 +13,7 @@ import {
   type Point,
   type Random,
 } from './brush';
+import { terrace } from './terrace';
 import { petal } from './flower';
 
 // World-space shoreline shared by the water wash, static floating petals and contact tests.
@@ -72,11 +73,16 @@ function outline([x, y, w, h]: Stone, i: number) {
   }
   return points;
 }
+// Preserve the indices as brush seeds and keep the bank reflections stable.
+const shallows = [0, 1, 2, 3, 4, 5, 6, 7];
+const foreground = [13, 15, 16];
+const inStream = [...shallows, ...foreground];
 const edges = stones.map(outline);
 export function onWater(x: number, y: number, pad = 0) {
   if (x < 0 || x > 2180 || y < shore(x) + pad || y > 941 || x < 330 + pad) return false;
   if (x < 660 + pad && y < 878 + pad) return false; // shallow lip above the riffle
-  for (let i = 0; i < stones.length; i++) {
+  if (x < 554 + pad && y < 887 + pad) return false; // ledge and chips at the waterline
+  for (const i of inStream) {
     const [u, v, w] = stones[i];
     if (Math.abs(x - u) > w + pad || y > v + pad + 4) continue;
     const idx = Math.max(0, Math.min(56, Math.round(((x - u + w) * 28) / w)));
@@ -261,32 +267,21 @@ export function* stream(c: Ctx, p: Paint) {
     const y = 720 + j * 7;
     drag(c, r, 1377 - j * 2, y, 36 - j * 1.7, 1, 9, p.light, 0.86);
   }
-  // A continuous earth bank behind the boulders closes gaps between their feet.
-  path(c, [
-    [0, 696],
-    [252, 703],
-    [374, 776],
-    [505, 809],
-    [553, 844],
-    [364, 875],
-    [280, 897],
-    [0, 942],
-  ]);
-  fill(c, p.stone, 0.74);
-  const tile = sheet(560, 320);
+  const tile = sheet(400, 280);
   yield;
-  for (let i = 0; i < stones.length; i++) {
-    rock(c, p, i, tile);
-    if (i === 7 || i === 11) yield;
-  }
+  // Only the isolated channel stones use the small rounded stone brush.
+  for (const i of shallows) rock(c, p, i, tile);
+  yield;
+  yield* terrace(c, p);
+  for (const i of foreground) rock(c, p, i, tile);
   for (const [x, y, h] of [
     [548, 817, 54],
     [615, 821, 41],
     [1150, 949, 76],
     [1437, 902, 38],
     [1286, 789, 24],
-    [402, 792, 39],
-    [352, 813, 45],
+    [402, 792, 27],
+    [355, 804, 30],
   ])
     grass(c, p, r, x, y, h);
   for (let i = 0; i < 73; i++) {

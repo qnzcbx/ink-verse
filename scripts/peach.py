@@ -84,7 +84,25 @@ with sync_playwright() as pw:
       while(!step.done)step=steps.next()
       const {sources,canvas}=step.value
       if(onWater(160,578)||onWater(740,823)||onWater(1267,810)||onWater(592,913)||
-          onWater(1060,753)||onWater(590,840)||!onWater(1056,872))throw Error('land mask')
+          onWater(1060,753)||onWater(590,840)||onWater(395,881)||
+          !onWater(430,904)||!onWater(1056,872))throw Error('land mask')
+      // Empty the overhead branches to isolate waterborne motion. At full scale
+      // screen and bank coordinates coincide, so each painted pixel can be checked.
+      const channel=drift(framing(1672,941),[],p,canvas),ctx=sheet(1672,941)
+      function current(ms,still=false){
+        channel.frame(ctx,ms,still)
+        const pixels=ctx.getImageData(0,820,1672,121).data
+        let sum=0,count=0
+        for(let i=3;i<pixels.length;i+=4)if(pixels[i]>24){
+          const x=(i>>2)%1672,y=820+Math.floor((i>>2)/1672)
+          if(!onWater(x,y))throw Error('floating petal on land')
+          if(x<550){sum+=x;count++}
+        }
+        return count?sum/count:0
+      }
+      const from=current(2000),to=current(6000)
+      if(!(from>to+20&&to>380)||current(6300,true))throw Error('floating drift or reduced motion')
+      for(let ms=7000;ms<23000;ms+=500)current(ms)
       let contacts=0
       for(const [w,h] of [[1672,941],[768,1024],[390,844],[844,390]]){
         const f=framing(w,h),motion=drift(f,sources,p,canvas)
