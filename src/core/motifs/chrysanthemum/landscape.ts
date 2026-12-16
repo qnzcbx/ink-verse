@@ -16,19 +16,48 @@ export function hills(p: Paint) {
       c.save();
       path(c, [...ridge, [681, 205], [0, 205]]);
       c.clip();
-      const g = c.createLinearGradient(0, 41 + layer * 49, 0, 146 + layer * 49);
+      // 后山的脚在前山肩上方收尽；坡面分段积墨，山口留出纸色。
+      const g = c.createLinearGradient(0, layer ? 95 : 46, 0, layer ? 192 : 124);
       g.addColorStop(0, p.mist);
-      g.addColorStop(0.65, p.mist + '45');
+      g.addColorStop(0.44, p.mist + '85');
       g.addColorStop(1, p.mist + '00');
-      fill(c, g, 0.135);
-      for (const [x, y] of ridge) {
-        const d = Math.max(0, 138 + layer * 48 - y);
-        pool(c, x - 7, y + 9, 10, 8 + r() * 22, p.mist, d * r() * 0.00017, 0.69);
-        if (r() < 0.42) drag(c, r, x, y, -d * 0.24, d * 0.31, 7, p.mist, 0.04);
+      fill(c, g, layer ? 0.12 : 0.105);
+      const slopes = layer
+        ? [[56, 169, 85, 22, 0.065, -0.09], [164, 151, 91, 39, 0.13, -0.29],
+          [239, 121, 76, 44, 0.19, -0.36], [280, 145, 69, 40, 0.065, -0.53],
+          [350, 111, 87, 39, 0.15, -0.23],
+          [414, 120, 73, 53, 0.11, 0.41], [488, 152, 91, 27, 0.09, 0.28]]
+        : [[36, 74, 149, 57, 0.07, -0.14], [124, 54, 107, 56, 0.09, 0.2],
+          [217, 93, 105, 29, 0.06, 0.19], [390, 104, 210, 20, 0.05, 0.01]];
+      for (const [x, y, w, h, alpha, turn] of slopes) {
+        pool(c, x, y, w, h, p.mist, alpha, turn);
+        for (let i = 0; i < 32; i++) {
+          const dx = (r() - 0.5) * w * 1.6;
+          pool(c, x + dx, y + dx * turn + (r() - 0.4) * h,
+            7 + r() * 28, 3 + r() * 13, p.mist, r() * alpha * 0.44, turn + r() - 0.5);
+        }
+      }
+      if (layer) {
+        // 山肩的碎墨只在几处聚散，不沿整条轮廓排笔。
+        for (const [cx, span] of [[177, 23], [234, 32], [311, 16], [375, 23], [422, 15]]) {
+          for (let i = 0; i < span; i++) {
+            const x = cx + Math.round((r() - 0.5) * span * 2);
+            const y = ridge[x][1] + 2 + r() ** 2 * 21;
+            pool(c, x, y, 2 + 8 * r(), 1 + 4 * r(), p.mist, r() * 0.085, r() * 1.6 - 0.8);
+          }
+        }
+        for (const [x, depth, dx, dy] of [[161, 6, -19, 9], [209, 11, -14, 13],
+          [234, 8, -23, 7], [257, 3, 12, 5], [329, 8, -16, 5], [366, 14, -12, 11], [407, 9, 19, 7]]) {
+          const y = ridge[x][1] + depth;
+          pool(c, x, y, 18, 8, p.mist, 0.07, Math.atan2(dy, dx));
+          drag(c, r, x, y, dx, dy, 7, p.mist, 0.12);
+        }
       }
       c.restore();
-      for (const [x, y] of ridge)
-        dot(c, x, y, r() * 2.6, r() * 3.7, p.mist, Math.max(0, 139 + layer * 49 - y) * 0.00082 * r(), r());
+      for (const [x, y] of ridge) {
+        const a = noise(x / 18, layer, 7) * (layer ? 0.15 : 0.08);
+        dot(c, x, y, r() * 2.8, r() * 3.5, p.mist, a * r(), r());
+      }
     }
     c.globalCompositeOperation = 'destination-in';
     const edge = c.createLinearGradient(0, 0, 680, 0);
@@ -174,10 +203,12 @@ function stone(c: Ctx, p: Paint, r: Random, x: number, y: number, w: number, h: 
     const [u, v] = ridge[Math.floor(r() * ridge.length)];
     dot(c, u, v + r() * 9, 6 * r(), 1 + 2 * r(), p.ink, r() * 0.53, r() - 0.55);
   }
+  return ridge;
 }
 
 export function ground(p: Paint) {
-  return stamp('grass', [0, 515, 1730, 450], (c, r) => {
+  const behindStone = new Path2D();
+  const earth = stamp('grass', [0, 515, 1730, 450], (c, r) => {
     for (let i = 0; i < 870; i++) {
       const x = 160 + r() * 1550, k = Math.min(1, (x - 160) / 990);
       const y = 924 - 0.039 * x + 14 * Math.sin(x / 142) + (r() - 0.4) * 44;
@@ -199,7 +230,12 @@ export function ground(p: Paint) {
     }
     grass(287, 144);
     stone(c, p, r, 813, 907, 275, 80);
-    stone(c, p, r, 1317, 873, 240, 97);
+    // 沿右石实际落笔的上缘遮住后方花茎，向下延至土中，避免根部从石脚透出。
+    const rim = stone(c, p, r, 1317, 873, 240, 97);
+    behindStone.moveTo(rim[0][0], 941);
+    for (const point of rim) behindStone.lineTo(...point);
+    behindStone.lineTo(rim.at(-1)![0], 941);
+    behindStone.closePath();
     grass(307, 45);
     for (let i = 0; i < 155; i++) {
       const x = 741 + r() * 964, y = 956 - x * 0.048 + r() * 24;
@@ -207,4 +243,5 @@ export function ground(p: Paint) {
       pool(c, x, y, 51, 12, p.wash, r() * 0.11);
     }
   }, 1.5);
+  return { earth, behindStone };
 }

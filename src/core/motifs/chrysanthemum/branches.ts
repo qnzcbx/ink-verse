@@ -1,4 +1,4 @@
-import { cubic, randomFor, smooth } from '../../brushes/geometry.js';
+import { cubic, lerp, randomFor, smooth } from '../../brushes/geometry.js';
 import { dot, drag, line, type Ctx, type Point } from '../peach/brush';
 import { stroke } from '../geese/ink';
 import { foliage } from './leaves';
@@ -15,89 +15,132 @@ function breeze(t: number) {
     - 0.67 * pulse(10.2, 3.8) + 0.17 * pulse(13.53, 2.4);
 }
 
-function stem(c: Ctx, p: Paint, seed: string, curve: Curve, w: number, strength = 1) {
+// 在原曲线的 36 段上逐节偏锋。相邻节间线性过渡，保留节处的轻折和两端的锚点。
+type Joint = [index: number, dx: number, dy: number];
+function stem(c: Ctx, p: Paint, seed: string, curve: Curve, base: number, tip: number,
+  joints: Joint[] = [], strength = 1) {
   const r = randomFor(seed);
   const axis = trace(curve, 36);
-  line(c, axis, w * 0.63, p.leaf, 0.68 * strength);
-  stroke(c, r, axis, t => w * (1.44 - 0.77 * t), p.vein, 0.48 * strength);
+  let start = 0, x = 0, y = 0;
+  for (const [end, dx, dy] of joints.concat([[36, 0, 0]])) {
+    for (let i = start + 1; i <= end; i++) {
+      const u = (i - start) / (end - start);
+      axis[i][0] += lerp(x, dx, u);
+      axis[i][1] += lerp(y, dy, u);
+    }
+    start = end;
+    x = dx;
+    y = dy;
+  }
+  const stemScale = 1.1;
+  const profile = (t: number) => lerp(base, tip, t) * (1 + 0.06 * Math.sin(t * 17));
+  const width = (t: number) => profile(t) * stemScale;
+  line(c, axis, tip * stemScale * 0.72, p.leaf, 0.78 * strength);
+  stroke(c, randomFor(seed + '-wash'), axis, width, p.leaf, 0.72 * strength, 0.14);
+  stroke(c, r, axis, t => width(t) * 0.74, p.vein, 0.52 * strength);
   for (let i = 1; i < 36; i += 3) {
-    const [x, y] = axis[i], [u, v] = axis[i + 1];
-    drag(c, r, x, y, u - x, v - y, w, p.straw, 0.65 * strength);
+    const [a, b] = axis[i], [u, v] = axis[i + 1];
+    // 枯笔的宽度会影响随机取样次数，沿用原笔宽以保留细芽的位置。
+    const w = profile(i / 36);
+    drag(c, r, a, b, u - a, v - b, w, p.straw, 0.62 * strength);
     if (i % 2 === 0 && r() > 0.29) {
       const d = r() * 10;
-      const tip: Point = [x + (i % 4 ? 1 : -1) * (3 + d * 0.4), y - d];
-      line(c, [[x, y], tip], 1.2, p.leaf, 0.72 * strength);
-      dot(c, ...tip, w * 0.35, w * 0.78, p.vein, 0.55 * strength, i % 4 ? -0.3 : 0.4);
+      const bud: Point = [a + (i % 4 ? 1 : -1) * (3 + d * 0.4), b - d];
+      line(c, [[a, b], bud], 1.2, p.leaf, 0.72 * strength);
+      dot(c, ...bud, w * 0.32, w * 0.67, p.vein, 0.55 * strength, i % 4 ? -0.3 : 0.4);
     }
   }
+  for (const [i] of joints) {
+    const w = width(i / 36);
+    dot(c, ...axis[i], w * 0.69, w * 0.45, p.vein, 0.43 * strength, -0.38);
+  }
+  return axis;
 }
 
-// 叶柄、分枝和花托都从同一条弯曲后的茎上取点，风越往梢头越迟。
 export function branches(p: Paint) {
-  const flower = flowers(p), leaves = foliage(p);
+  const flower = flowers(p), leaf = foliage(p);
   const goldRoot: Point = [1310, 839], lowRoot: Point = [1149, 868];
-  function still(c: Ctx, narrow: boolean) {
-    // 贴土的两段根茎固定在底稿上，动茎和静茎共享端点。
-    stem(c, p, 'gold-root', [[1297, 881], [1300, 870], [1306, 854], goldRoot], 7.1);
-    stem(c, p, 'low-root', [[1171, 902], [1164, 890], [1156, 879], lowRoot], 8);
-    if (narrow) return;
-    const tall: Curve = [[1290, 892], [1330, 640], [1459, 511], [1438, 321]];
-    stem(c, p, 'high', tall, 5.1, 0.72);
-    const twig: Curve = [cubic(...tall, 0.52), [1444, 494], [1507, 448], [1530, 402]];
-    stem(c, p, 'high-bud', twig, 3.6, 0.73);
-    flower.bud(c, twig[3], 0.53, 0.87, 0.82);
-    leaves(c, cubic(...twig, 0.46), -0.53, 1.04, 0.65, 4);
-    leaves(c, cubic(...tall, 0.82), 0.83, 0.61, 0.66, 6);
-    leaves(c, cubic(...tall, 0.83), -0.94, 0.71, 0.63, 2);
-    flower.pale(c, tall[3], -0.13, 1.02, 0.8);
-    const small: Curve = [[1265, 871], [1255, 604], [1078, 668], [1031, 547]];
-    stem(c, p, 'small', small, 4.7, 0.79);
-    leaves(c, cubic(...small, 0.75), 0.22, 0.71, 0.64, 9);
-    flower.pale(c, small[3], -0.21, 0.79, 0.86);
-    const foot: Curve = [[1330, 877], [1424, 800], [1446, 705], [1445, 612]];
-    stem(c, p, 'foot', foot, 4.3);
-    leaves(c, cubic(...foot, 0.74), -0.95, 0.82, 0.71, 11);
-    leaves(c, cubic(...foot, 0.49), 0.76, 0.73, 0.74, 13);
+  const footHead: Point = [1445, 612];
+  function still(c: Ctx) {
+    stem(c, p, 'gold-root', [[1297, 881], [1300, 870], [1306, 854], goldRoot], 10, 8.8);
+    stem(c, p, 'low-root', [[1171, 902], [1164, 890], [1156, 879], lowRoot], 10.4, 9.2);
+    const tall = stem(c, p, 'high', [[1290, 892], [1400, 654], [1416, 511], [1438, 321]],
+      7.8, 2.7, [[13, -8, 0], [19, 4, 0], [25, -3, 0], [30, 3, 0], [33, -1, 0]], 0.75);
+    const twig = stem(c, p, 'high-bud', [tall[19], [1444, 494], [1507, 448], [1530, 402]],
+      4.6, 2, [[12, 2, -4], [19, 0, 4], [27, -3, 0]], 0.74);
+    leaf.edge(c, twig[12], 0.4, 0.57, 0.65);
+    leaf.light(c, twig[16], -1.21, 0.84, 0.7);
+    leaf.turned(c, twig[19], -0.36, 0.88, 0.72);
+    leaf.folded(c, twig[27], -1.29, 0.4, 0.66);
+    flower.bud(c, twig[36], 0.53, 0.87, 0.82);
+    leaf.folded(c, tall[29], 0.95, 0.54, 0.68);
+    leaf.light(c, tall[30], -0.89, 0.57, 0.68);
+    flower.pale(c, tall[36], -0.13, 1.02, 0.8);
+
+    const small = stem(c, p, 'small', [[1265, 871], [1255, 604], [1078, 668], [1031, 547]],
+      6.2, 2.4, [[18, -2, -4], [25, 1, 5], [30, -3, -2]], 0.79);
+    leaf.light(c, small[25], 0.38, 0.68, 0.64);
+    leaf.edge(c, small[28], 1.16, 0.52, 0.64);
+    leaf.folded(c, small[30], -1.86, 0.5, 0.61);
+    flower.pale(c, small[36], -0.21, 0.79, 0.86);
+
+    const foot = stem(c, p, 'foot', [[1330, 877], [1424, 800], [1446, 705], footHead],
+      6.1, 2.3, [[16, -4, 0], [24, 5, 0], [29, -1, 0]], 0.82);
+    leaf.light(c, foot[24], -1.16, 0.86, 0.75);
+    leaf.turned(c, foot[26], -0.41, 0.73, 0.65);
+    leaf.folded(c, foot[29], 1.32, 0.55, 0.62);
   }
 
-  function moving(c: Ctx, narrow: boolean, inset: number, t: number, rail: () => void) {
-    const wind = (lag: number) => breeze(t - lag);
-    const head: Point = [1258 + (narrow ? -23 : inset) + wind(0.72) * 12, 464 + wind(0.72) * 3];
-    const gold: Curve = [goldRoot, [1345 + 3 * wind(0.32), 724], [1346 + 9 * wind(0.54), 658], head];
-    const low: Curve = [lowRoot, [1115 + 2 * wind(0), 813],
-      [1056 + 4 * wind(0.12), 746], [1002 + 4 * wind(0.23), 720 + 2 * wind(0.23)]];
-    const cut = narrow ? 111 : 0;
-    const bow: Curve = [low[3], [947 + cut * 0.38 + 4 * wind(0.32), 680 + 8 * wind(0.32)],
-      [814 + cut, 631 + 12 * wind(0.44)], [757 + cut + 4 * wind(0.58), 652 + 13 * wind(0.58)]];
-    stem(c, p, 'gold', gold, 6.6);
-    stem(c, p, 'root', low, 7.5);
-    leaves(c, cubic(...low, 0.52), 0.5 + wind(0.32) * 0.04, 0.95, 0.76, 2);
-    for (const [u, angle, size, shade, seed] of [
-      [0.27, 0.54, 0.87, 0.64, 8], [0.54, -0.86, 0.96, 0.76, 9],
-      [0.72, 1.01, 1.33, 0.93, 7], [0.89, -0.84, 1.06, 0.82, 5],
-    ]) {
-      leaves(c, cubic(...gold, u), angle + wind(0.44 + u * 0.56) * 0.084, size, shade, seed);
-    }
-    leaves(c, cubic(...gold, 0.63), 1.02 + wind(0.84) * 0.065, 1.08, 0.73, 9);
-    flower.main(c, head, -0.072 + wind(0.96) * 0.056, narrow ? 0.88 : 1 - inset / 500, 0.95);
+  function moving(c: Ctx, inset: number, t: number, rail: () => void) {
+    // 花托随茎轻移，叶尖与外瓣稍迟回落。保留两阵风之间的静歇。
+    const wind = (lag: number) => breeze(t - lag) * 0.16;
+    const sway = (lag: number) => breeze(t - lag) * 0.48;
+    const head: Point = [1258 + inset + wind(0.72) * 12, 464 + wind(0.72) * 3];
+    const gold = stem(c, p, 'gold', [goldRoot, [1345 + 3 * wind(0.32), 724],
+      [1346 + 9 * wind(0.54), 658], head], 8.8, 3.4,
+      [[8, 4, 0], [13, -3, 0], [18, -1, 0], [23, 3, 0], [27, -4, 0], [30, 2, 0], [33, -1, 0]]);
+    const low = stem(c, p, 'root', [lowRoot, [1115 + 2 * wind(0), 813],
+      [1056 + 4 * wind(0.12), 746], [1002 + 4 * wind(0.23), 720 + 2 * wind(0.23)]],
+      9.2, 5.6, [[11, 2, -3], [18, -4, 2], [26, 3, -3]]);
+    leaf.light(c, low[15], -0.59 + sway(0.26) * 0.04, 0.6, 0.57);
+    leaf.broad(c, low[18], 1.28 + sway(0.32) * 0.04, 0.89, 0.72);
+    leaf.folded(c, low[21], 0.18 + sway(0.35) * 0.06, 0.8, 0.68);
+    leaf.folded(c, gold[13], 1.16 + sway(0.56) * 0.06, 0.88, 0.67);
+    leaf.light(c, gold[18], -0.93 + sway(0.64) * 0.07, 1.03, 0.72);
+    leaf.edge(c, gold[24], 0.65 + sway(0.73) * 0.08, 0.79, 0.64);
+    leaf.broad(c, gold[27], 1.04 + sway(0.8) * 0.08, 1.16, 0.94);
+    leaf.turned(c, gold[30], -0.74 + sway(0.88) * 0.08, 0.91, 0.85);
+    leaf.folded(c, gold[29], 1.76 + sway(0.82) * 0.05, 0.53, 0.77);
+    leaf.light(c, gold[32], -1.2 + sway(0.94) * 0.07, 0.71, 0.66);
+    flower.main(c, head, -0.072 + wind(0.96) * 0.036, 0.013 * breeze(t - 0.99),
+      1 - inset / 500, 0.95);
 
     rail();
-    // 粗茎在横篱后收住，探出的细梢和前排叶片压住篱面。
-    stem(c, p, 'arch', bow, 5.3);
-    leaves(c, cubic(...gold, 0.60), 0.02 + 0.057 * wind(0.85), 1.4, 0.83, 12);
-    if (!narrow) flower.pale(c, [1445, 612], -0.05, 0.68, 0.93);
-    for (const [u, dx, dy, size] of [[0.31, -22, -102, 0.94], [0.61, -25, -55, 0.83]]) {
-      if (narrow && u > 0.5) continue;
-      const start = cubic(...bow, u), [x, y] = start;
+    // 只让篱上探出的叶柄和垂梢压住横木，粗茎、根叶留在篱后。
+    leaf.hanging(c, gold[23], 0.17 + 0.057 * sway(0.85), 1.21, 0.91);
+    flower.pale(c, footHead, -0.05, 0.68, 0.93);
+    const bow: Curve = [low[36], [947 + 4 * wind(0.32), 680 + 8 * wind(0.32)],
+      [814, 631 + 12 * wind(0.44)], [757 + 4 * wind(0.58), 652 + 13 * wind(0.58)]];
+    const arch = stem(c, p, 'arch', bow, 5.6, 2.6,
+      [[5, 0, -3], [11, 0, 1], [16, 0, -2], [22, 0, 1], [28, 0, -5], [31, 0, -6], [34, 0, -4]]);
+    for (const [i, u, dx, dy, size] of [[11, 0.31, -22, -102, 0.94], [22, 0.61, -25, -55, 0.83]]) {
+      // 保持原花苞轨迹，梗的下端随折后的枝节走。
+      const [x, y] = cubic(...bow, u);
       const tip: Point = [x + dx + 6 * wind(0.59), y + dy + 2 * wind(0.63)];
-      stem(c, p, 'bud' + u, [start, [x - 9, y - 13], [tip[0] + 5, tip[1] + 26], tip], 3.6);
+      const twig = stem(c, p, 'bud' + u, [arch[i], [x - 9, y - 13], [tip[0] + 5, tip[1] + 26], tip],
+        3.9, 1.9, [[14, -3, 1], [25, 2, 0]]);
+      if (i === 11) {
+        leaf.light(c, twig[14], -2.27 + 0.07 * sway(0.6), 0.69, 0.7);
+        leaf.edge(c, twig[18], 1.32 + 0.05 * sway(0.62), 0.51, 0.65);
+      }
       flower.bud(c, tip, -0.41 + 0.09 * wind(0.71), size);
     }
-    leaves(c, cubic(...bow, 0.07), -0.47 + 0.05 * wind(0.4), 0.84, 0.62, 14);
-    leaves(c, cubic(...bow, 0.28), 2.53 + 0.055 * wind(0.53), 1.04, 0.7, 8);
-    if (!narrow) leaves(c, cubic(...bow, 0.46), 0.61 + 0.066 * wind(0.58), 1.05, 0.52, 5);
-    leaves(c, cubic(...bow, 0.35), 0.23 + 0.083 * wind(0.64), 1.13, 0.94, 1);
-    flower.hanging(c, bow[3], -0.04 - 0.095 * wind(0.81));
+    leaf.folded(c, arch[5], -1.04 + 0.05 * sway(0.4), 0.76, 0.67);
+    leaf.edge(c, arch[19], 0.4 + 0.066 * sway(0.58), 0.9, 0.56);
+    leaf.light(c, arch[8], -0.32 + 0.06 * sway(0.5), 0.71, 0.64);
+    leaf.turned(c, arch[11], 0.34 + 0.083 * sway(0.64), 1.04, 0.95);
+    leaf.broad(c, arch[14], 0.99 + 0.055 * sway(0.53), 0.79, 0.77);
+    flower.hanging(c, arch[36], -0.04 - 0.052 * wind(0.81), -0.019 * breeze(t - 0.97));
   }
   return { still, moving };
 }

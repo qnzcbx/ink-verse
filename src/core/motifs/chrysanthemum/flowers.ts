@@ -1,4 +1,4 @@
-import { cubic } from '../../brushes/geometry.js';
+import { cubic, randomFor } from '../../brushes/geometry.js';
 import { dot, fill, line, path, pool, type Ctx, type Point, type Random } from '../peach/brush';
 import { stamp, type Curve, type Paint } from './ink';
 
@@ -72,7 +72,7 @@ function calyx(c: Ctx, p: Paint, r: Random, angle: number) {
 }
 
 // 盛花向观者略仰。外瓣有下坠、横挑和上翻三种去向，内瓣前后包住花心。
-function open(c: Ctx, p: Paint, r: Random) {
+function openFringe(c: Ctx, p: Paint, r: Random) {
   const paint = petals(c, p, r, true);
   // 从花托贴向两侧再翻起。低垂的几瓣在下方错开，不等角放射。
   for (const [a, b, u, v, x, y] of [
@@ -90,6 +90,10 @@ function open(c: Ctx, p: Paint, r: Random) {
   ]) {
     paint([[a * 0.26, -6], [a, b], [u, v], [x, y]], 8 + r() * 6, 0.5 + r() * 0.26, 0.7);
   }
+}
+
+function open(c: Ctx, p: Paint, r: Random) {
+  const paint = petals(c, p, r, true);
   for (const [x, y, hook] of [[-82, -62, -32], [-75, -26, -44], [-63, -91, -32],
     [-41, -66, -40], [-35, -83, -22], [-26, -48, -20], [6, -102, 53], [33, -70, 49],
     [65, -95, 43], [80, -42, 37], [70, -67, 25], [33, -56, 38]]) {
@@ -136,7 +140,7 @@ function profile(c: Ctx, p: Paint, r: Random) {
 }
 
 // 垂菊从右侧花托生出，花心朝左下。下方长瓣越过花心继续垂落、回钩。
-function hanging(c: Ctx, p: Paint, r: Random) {
+function hangingFringe(c: Ctx, p: Paint, r: Random) {
   const paint = petals(c, p, r, false);
   for (const [u, v, x, y] of [
     [-44, -61, -65, -27], [-74, -43, -90, -9], [-75, -29, -77, 9],
@@ -145,6 +149,10 @@ function hanging(c: Ctx, p: Paint, r: Random) {
   ]) {
     paint([[1, 0], [-24, v * 0.15], [u, v], [x, y]], 8 + r() * 5, 0.7, 0.68);
   }
+}
+
+function hanging(c: Ctx, p: Paint, r: Random) {
+  const paint = petals(c, p, r, false);
   for (let i = 0; i < 17; i++) {
     const x = -46 - r() * 25, y = 40 * Math.sin(i * 2.37) + 14;
     paint([[0, 0], [-28, -9], [x - 9, y - 9], [x, y]], 9 + 6 * r(), 0.55, 0.9);
@@ -172,10 +180,21 @@ function bud(c: Ctx, p: Paint, r: Random) {
 }
 
 export function flowers(p: Paint) {
+  // 外瓣先画、花心后画，沿用同一随机序列。两层共用花托，风过时只有长瓣多让一点。
+  function bloom(name: string, bounds: [number, number, number, number],
+    fringe: typeof open, center: typeof open) {
+    const r = randomFor('fence:' + name);
+    const outer = stamp(name, bounds, c => fringe(c, p, r));
+    const inner = stamp(name, bounds, c => center(c, p, r));
+    return (c: Ctx, at: Point, angle: number, flutter: number, size = 1, opacity = 1) => {
+      outer(c, at, angle + flutter, size, opacity);
+      inner(c, at, angle, size, opacity);
+    };
+  }
   return {
-    main: stamp('gold', [-202, -147, 404, 273], (c, r) => open(c, p, r)),
+    main: bloom('gold', [-202, -147, 404, 273], openFringe, open),
     pale: stamp('ivory', [-120, -100, 240, 170], (c, r) => profile(c, p, r)),
-    hanging: stamp('pendant', [-122, -63, 161, 179], (c, r) => hanging(c, p, r)),
+    hanging: bloom('pendant', [-122, -63, 161, 179], hangingFringe, hanging),
     bud: stamp('bud', [-33, -49, 66, 76], (c, r) => bud(c, p, r)),
   };
 }
