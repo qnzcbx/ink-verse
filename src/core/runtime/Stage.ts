@@ -34,6 +34,7 @@ const loaders = {
   'reed-geese': () => import('../motifs/ReedGeese'),
   'chrysanthemum-fence': () => import('../motifs/ChrysanthemumFence'),
   'dragonfly-lotus': () => import('../motifs/DragonflyLotus'),
+  'snow-home': () => import('../motifs/SnowHome'),
   mountain: () => import('../motifs/Mountain'),
   fish: loadFish,
 };
@@ -146,6 +147,7 @@ export class Stage {
         bamboo: this.settings.bamboo,
       };
       const scene = (this.scene = this.factory(this.root, this.view));
+      scene.background?.(this.settings.background === 'transparent');
       if (scene.ready) {
         const job = (this.mounted = scene.ready.then(() => {
           if (owner.signal.aborted) return;
@@ -239,7 +241,11 @@ export class Stage {
     this.paper();
     if (previous.theme !== this.settings.theme || previous.bamboo !== this.settings.bamboo)
       this.rebuild();
-    else if (previous.animated !== this.settings.animated) this.draw(true);
+    else {
+      if (previous.background !== this.settings.background)
+        this.scene?.background?.(this.settings.background === 'transparent');
+      if (previous.animated !== this.settings.animated) this.draw(true);
+    }
     this.sync();
   }
   pause() {

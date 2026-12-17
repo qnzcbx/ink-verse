@@ -6,7 +6,7 @@ data=[]
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--js-flags=--expose-gc','--disable-accelerated-2d-canvas'])
  for n in range(2):
-  for id in 'mountain bamboo plum fish lotus-rain lotus-fish shrimp horse boat pine-crane forest-deer peach-blossom reed-geese chrysanthemum-fence dragonfly-lotus'.split():
+  for id in 'mountain bamboo plum fish lotus-rain lotus-fish shrimp horse boat pine-crane forest-deer peach-blossom reed-geese chrysanthemum-fence dragonfly-lotus snow-home'.split():
    t=b.new_page(viewport=dict(width=1024,height=768))
    t.goto('http://127.0.0.1:5188/scripts/harness.html')
    data+=t.evaluate("""async id=>{

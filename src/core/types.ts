@@ -12,6 +12,7 @@ export type Motif =
   | 'reed-geese'
   | 'chrysanthemum-fence'
   | 'dragonfly-lotus'
+  | 'snow-home'
   | 'mountain'
   | 'fish'
   | 'none'
@@ -60,6 +61,7 @@ export interface Scene {
   ready?: Promise<void>;
   ownReveal?: boolean;
   restOnPause?: boolean;
+  background?(transparent: boolean): void;
   layers: Layers;
   resize?(view: View): void;
   frame(ms: number, still: boolean): void;
