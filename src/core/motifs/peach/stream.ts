@@ -224,12 +224,151 @@ function water(out: Ctx, p: Paint, r: Random) {
   }
   for (const [x, y, w, h] of stones) {
     pool(c, x, y + 5, w * 1.2, 22, p.ink, 0.21);
-    for (let k = 0; k < 15; k++) drag(c, r, x - w * r(), y + r() * h * 0.6, w * r(), 1, 2.5, p.stone, 0.3);
+    for (let k = 0; k < 15; k++)
+      drag(c, r, x - w * r(), y + r() * h * 0.6, w * r(), 1, 2.5, p.stone, 0.3);
   }
   c.globalCompositeOperation = 'destination-in';
   path(c, [...bank, [2180, 942], [0, 942]]);
   fill(c, p.ink);
   out.drawImage(c.canvas, 0, 776);
+}
+
+// 石隙的浅水先摊平，越过高低不同的唇口后收束下坠，在水脚翻成碎白。
+function riffle(c: Ctx, p: Paint) {
+  const r = random(4273);
+  c.save();
+  c.lineCap = 'round';
+  const white = p.white;
+  const shadow = p.dark ? p.ink : p.stone;
+  // 上游浅滩。草根旁的暗笔与断开的反光把水面接到石沿。
+  for (const [x, y, w] of [
+    [548, 817, 9],
+    [615, 820, 15],
+    [636, 823, 6],
+    [579, 815, 5],
+  ]) {
+    pool(c, x, y + 2, w * 1.7, 4, shadow, 0.68);
+    for (let i = 0; i < 12; i++) {
+      const u = x + (r() - 0.5) * w * 1.7;
+      dot(c, u, y - r() * 2, 1 + r() * 3, r() * 2.7, p.stone, 0.83, r() * 0.5);
+      drag(c, r, u - 3, y - 2, 6, 0, 2, p.light, 0.83);
+    }
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = 542 + r() * 90,
+      y = 813 + r() * 13;
+    drag(c, r, x, y, 5 + r() * 37, r() * 2, 1 + r() * 3, white, 0.67);
+  }
+  // 湿岩的折面从白练之间透出，保留两岸已有石形。
+  for (const [x, y, w, h] of [
+    [538, 832, 30, 30],
+    [562, 827, 51, 34],
+    [603, 825, 38, 30],
+    [632, 826, 27, 25],
+  ]) {
+    const crest: Point[] = [
+      [x - 6, y + 5],
+      [x, y + 1],
+      [x + w * 0.34, y - 1],
+      [x + w * 0.6, y + 1],
+      [x + w * 0.88, y + 4],
+    ];
+    path(c, [...crest, [x + w + 6, y + h], [x + 7, y + h]]);
+    fill(c, p.stone, p.dark ? 0.51 : 0.68);
+    line(c, crest, 2, p.light, 0.82);
+    for (let j = 0; j < 12; j++) {
+      const a = x + r() * w * 0.75,
+        b = y + r() * h * 0.51;
+      drag(c, r, a, b, 6 + r() * 7, h * 0.5, 5 + r() * 8, j % 4 ? p.ink : p.light, 0.52);
+    }
+  }
+  for (const [x, y, w, dx, h] of [
+    [537, 831, 7, 15, 34],
+    [548, 829, 19, 22, 36],
+    [572, 827, 8, 21, 33],
+    [590, 824, 28, 21, 34],
+    [617, 824, 8, 17, 35],
+    [632, 825, 12, 20, 31],
+    [647, 826, 9, 16, 28],
+  ]) {
+    // 同一股水的边缘不平行。横向初速与重力分别决定弧线的两轴。
+    const arc = (k: number, t: number): Point => [
+      x + k * w + (dx - w * k * 0.13) * t + Math.sin(t * 3.1 + k * 2) * 1.5,
+      y + h * t * t + Math.sin(k * 4 + 1.3 * x) * 1.4 + t * 2 * k,
+    ];
+    const trace = (k: number, start: number, end: number) =>
+      Array.from({ length: 12 }, (_, i): Point => {
+        const t = start + ((end - start) * i) / 11;
+        const [u, v] = arc(k, t);
+        return [u + (r() - 0.5) * 1.6, v + (r() - 0.5) * 1.1];
+      });
+    path(c, [...trace(0, 0, 1), ...trace(1, 1, 0)]);
+    fill(c, white, p.dark ? 0.44 : 0.76);
+    for (let i = 0; i < w * 1.14; i++) {
+      const k = r() * 1.26 - 0.12,
+        start = r() ** 2 * 0.61;
+      const a = trace(k, start, Math.min(1, start + 0.27 + r() * 0.86));
+      line(
+        c,
+        a,
+        0.38 + r() * 1.67,
+        i % 5 ? white : shadow,
+        i % 5 ? 0.36 + r() * 0.53 : 0.14 + r() * 0.17,
+      );
+    }
+    const [u, v] = arc(0.5, 1);
+    pool(c, u, v, w + 13, 7 + r() * 4, white, 0.91);
+    for (let j = 0; j < 34; j++) {
+      const a = u + (r() - 0.5) * (w + 18),
+        b = v + r() * 5 - r() ** 4 * 15;
+      dot(c, a, b, 0.43 + r() * 2.1, 0.38 + r() * 1.15, white, 0.45 + r() * 0.5, r() - 0.5);
+    }
+  }
+  // 水脚的泡沫向两侧散开，再顺下游的浅石绕回去。
+  for (const [x, y, w] of [
+    [515, 875, 83],
+    [543, 870, 119],
+    [600, 864, 126],
+    [628, 869, 86],
+    [556, 877, 112],
+    [663, 857, 97],
+    [450, 891, 111],
+    [615, 885, 141],
+  ]) {
+    for (let j = 0; j < 9; j++) {
+      const u = x + r() * w * 0.65,
+        v = y + r() * 6 - 3;
+      drag(
+        c,
+        r,
+        u,
+        v,
+        (0.15 + 0.42 * r()) * w,
+        -1.7 + r() * 2,
+        1 + r() * 3.5,
+        j % 5 ? white : shadow,
+        0.72,
+      );
+    }
+  }
+  for (const [x, y, w, h, from, to] of [
+    [569, 884, 92, 9, 3, 5.4],
+    [624, 887, 120, 11, 4.1, 6.8],
+    [580, 893, 108, 10, 1.85, 3.6],
+    [608, 892, 88, 10, -0.19, 1.21],
+    [629, 884, 82, 6, 5.35, 6.88],
+  ]) {
+    for (let t = from; t < to; t += 0.13 + r() * 0.27) {
+      const pts: Point[] = [];
+      for (let i = 0; i < 7; i++) {
+        const a = t + i * 0.039;
+        pts.push([x + w * Math.cos(a), y + h * Math.sin(a) + r() * 0.8]);
+      }
+      line(c, pts, r() * 1.6 + 0.42, white, 0.43 + r() * 0.5);
+      if (t < 3) drag(c, r, ...pts[0], r() * 23 - 10, 1, 3, white, 0.63);
+    }
+  }
+  c.restore();
 }
 
 export function* stream(c: Ctx, p: Paint) {
@@ -273,6 +412,7 @@ export function* stream(c: Ctx, p: Paint) {
   for (const i of shallows) rock(c, p, i, tile);
   yield;
   yield* terrace(c, p);
+  riffle(c, p);
   for (const i of foreground) rock(c, p, i, tile);
   for (const [x, y, h] of [
     [548, 817, 54],
@@ -284,19 +424,8 @@ export function* stream(c: Ctx, p: Paint) {
     [355, 804, 30],
   ])
     grass(c, p, r, x, y, h);
-  for (let i = 0; i < 73; i++) {
-    const x = 533 + r() * 129,
-      y = 825 + r() * 10;
-    c.beginPath();
-    c.moveTo(x - 12, y);
-    c.quadraticCurveTo(x + 12, y - 2, x + 21, y + 26 + r() * 10);
-    c.strokeStyle = i % 4 ? p.white : p.stone;
-    c.lineWidth = 0.5 + r() * 2.7;
-    c.globalAlpha = 0.34 + r() * 0.56;
-    c.stroke();
-    drag(c, r, x, y + 34, 26, 0, 7, p.white, 0.86);
-  }
-  c.globalAlpha = 1;
+  // 固定 V1.2 第一枚浮瓣落笔时的随机状态，使水口的笔数与花瓣解耦。
+  const petals = random(-1780793011);
   for (const [x, y, l] of [
     [355, 906, 20],
     [433, 889, 19],
@@ -314,10 +443,10 @@ export function* stream(c: Ctx, p: Paint) {
     pool(c, x, y + 5, l * 0.76, 4, p.blush, 0.31);
     c.save();
     c.translate(x - l * 0.5, y);
-    c.rotate(-0.15 + r() * 0.23);
+    c.rotate(-0.15 + petals() * 0.23);
     c.scale(l, l * 0.38);
     c.rotate(-tau / 4);
-    petal(c, p, r, 0.72);
+    petal(c, p, petals, 0.72);
     c.restore();
   }
 }

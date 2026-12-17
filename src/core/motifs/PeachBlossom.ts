@@ -30,10 +30,11 @@ function* backdrop(p: ReturnType<typeof palette>) {
   village(land, p);
   yield land;
   for (const _ of grove.middle()) yield land;
+  // 先砌台基，再由近岸岩肩遮住台脚，山石原有的参差轮廓就是接缝。
+  pavilion(land, p);
   yield land;
   for (const _ of stream(land, p)) yield land;
   fence(land, p);
-  pavilion(land, p);
   yield land;
   settle(land, 121);
   return land.canvas;
