@@ -4,8 +4,9 @@ import { shared } from '../runtime/shared';
 import { surface } from '../runtime/surface';
 import { palette } from './dragonfly/ink';
 import { bank, reeds } from './dragonfly/bank';
-import { foreground, pads, water, wavelets } from './dragonfly/water';
+import { foreground, pads, water as stillWater, wavelets } from './dragonfly/water';
 import { perch } from './dragonfly/perch';
+import { lake, rippleBrushes } from './dragonfly/ripples';
 import { wingPose, wings } from './dragonfly/wings';
 
 const acquire = shared(async (key, signal) => {
@@ -13,20 +14,24 @@ const acquire = shared(async (key, signal) => {
   const shore = bank(p), rushes = reeds(p);
   await new Promise<void>(resolve => setTimeout(resolve, 0));
   if (signal.aborted) return;
-  const leaves = pads(p), near = foreground(p), lines = wavelets(p), ripples = water(p);
+  const leaves = pads(p), near = foreground(p), lines = wavelets(p), ripples = stillWater(p);
   await new Promise<void>(resolve => setTimeout(resolve, 0));
-  if (!signal.aborted) return { shore, rushes, leaves, near, lines, ripples, perch: perch(p), wings: wings(p) };
+  if (!signal.aborted) return {
+    shore, rushes, leaves, near, lines, ripples, perch: perch(p), wings: wings(p), brush: rippleBrushes(p),
+  };
 });
 
 export const create: Factory = (root, view) => {
-  const base = surface(root), wind = surface(root);
+  const base = surface(root), water = surface(root), wind = surface(root);
   const c = base.getContext('2d')!, air = wind.getContext('2d')!;
+  const pond = water.getContext('2d')!, waves = lake(pond);
   let art: Awaited<ReturnType<typeof acquire>>;
   let last = -1;
+  let sway: ((ms: number) => void) | undefined;
 
   function resize({ W, H, dpr }: View) {
     if (!art) return;
-    for (const ctx of [c, air]) {
+    for (const ctx of [c, pond, air]) {
       ctx.canvas.width = Math.max(1, Math.round(W * dpr));
       ctx.canvas.height = Math.max(1, Math.round(H * dpr));
       ctx.imageSmoothingQuality = 'high';
@@ -56,21 +61,48 @@ export const create: Factory = (root, view) => {
     const surfaceY = Math.max(H * 0.725, below + 42 * edges);
     art.lines(c, W * 0.45, surfaceY, edges);
     art.lines(c, W * 0.88, surfaceY + 0.012 * H, edges * 1.19);
-    c.globalAlpha = 0.84;
-    art.leaves(c, W * (0.243 + 0.045 * tall), H * (short ? 0.84 : 0.79 + tall * 0.046), edges);
-    art.rushes(c, -tall * 103 * edges, H, edges);
-    art.ripples(c, x - 69 * s, y + 306 * s, s);
-    c.globalAlpha = 1;
-    art.perch(c, x, y, s);
-    c.globalAlpha = 0.68;
-    art.near(c, W + tall * 87 * edges, H + (short ? 78 : 7) * edges, edges);
-    c.globalAlpha = 1;
+    function plants(ctx: CanvasRenderingContext2D) {
+      if (!art) return;
+      ctx.globalAlpha = 0.84;
+      art.leaves(ctx, W * (0.243 + 0.045 * tall), H * (short ? 0.84 : 0.79 + tall * 0.046), edges);
+      if (ctx === c) art.ripples(ctx, x - 69 * s, y + 306 * s, s);
+      ctx.globalAlpha = 1;
+      art.perch(ctx, x, y, s);
+      ctx.globalAlpha = 0.68;
+      art.near(ctx, W + tall * 87 * edges, H + (short ? 78 : 7) * edges, edges);
+      ctx.globalAlpha = 1;
+    }
+    plants(c);
+    const reedX = -tall * 103 * edges;
+    const rushes = art.rushes;
+    sway = ms => {
+      air.save();
+      air.setTransform(dpr, 0, 0, dpr, 0, 0);
+      air.clearRect(0, H - 425 * edges, reedX + 625 * edges, 426 * edges);
+      rushes(air, reedX, H, edges, ms);
+      air.restore();
+    };
+    waves.resize(W, H, waterline + 5 * shore, mask => {
+      plants(mask);
+      rushes(mask, reedX, H, edges, 0);
+      // 竖屏时翅膀也在水线以下，避开整个展翅范围。
+      mask.translate(x, y);
+      mask.scale(s, s);
+      mask.beginPath();
+      mask.moveTo(-158, -39);
+      mask.lineTo(-110, -78);
+      mask.lineTo(0, -18);
+      mask.lineTo(150, -58);
+      mask.lineTo(150, 21);
+      mask.lineTo(-158, 8);
+      mask.fill();
+    });
     air.translate(x, y);
     air.scale(s, s);
   }
 
   return {
-    layers: { base, wind },
+    layers: { base, water, wind },
     restOnPause: true,
     ready: acquire(view.dark ? 'night' : 'day', view.signal).then(picture => {
       if (view.signal.aborted) return;
@@ -80,11 +112,14 @@ export const create: Factory = (root, view) => {
     resize,
     frame(ms, still) {
       if (!art) return;
+      waves.frame(ms, still, art.brush);
+      sway?.(still ? 0 : ms);
       const pose = still ? 0 : wingPose(ms);
       if (pose === last) return;
       last = pose;
       art.wings(air, pose);
     },
-    pointer: () => false,
+    pointer: (e, ms) => !!art && waves.pointer(e, ms),
+    destroy: waves.destroy,
   };
 };

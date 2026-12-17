@@ -12,7 +12,7 @@ MIT 授权。独立 Canvas2D 场景库，Vue 3 可选。只读 `motifs` 列出�
 
 `reed-geese` 的 `base` 层绘制秋岸、远山和水纹，`wind` 层绘制随风摇曳的芦苇及原地振翅、滑翔的雁群。减少动态时保留完整静景。
 
-`dragonfly-lotus` 的 `base` 层缓存水岸、莲蓬和停栖的蜻蜓，`wind` 层仅在四翼轻抬与回落时局部重绘。
+`dragonfly-lotus` 按 `base`（水岸、莲蓬和蜻蜓身体）、`water`（交互涟漪）、`wind`（四翼与芦苇）依次叠放。蜻蜓每 14 秒轻展四翼一次，左下角的高苇随风轻摆，低处的草丛保持稳定。开启 `interactive` 后点击或轻触湖面会产生涟漪，划过时留下较淡的水纹。关闭交互后已有涟漪自然消退。暂停、关闭动画或系统减动时清除涟漪并恢复静栖。受控宿主只需转发水面指针事件，输入框等控件自行处理输入。
 
 以 `motifs[].id` 保存选景，用 `motifs[].name` 展示中文名。
 
@@ -48,7 +48,7 @@ Vue 从 `ink-verse/vue` 导入 InkVerse，使用 `<InkVerse motif="fish" theme="
 
 ready 表示首次模块及可用尺寸下的首帧已准备，入场渐显另计。零尺寸时仅完成加载，非零时再绘制。每次 setMotif 的 Promise 独立，合法新请求或销毁会使未完成请求以 AbortError 拒绝。下载失败向调用方传递错误，可选择其他景物。销毁幂等，销毁后 setMotif 拒绝，其他操作不再绘制。动态 import 无法中断下载，同步绘画期间不会抢占执行。
 
-实验入口 `ink-verse/adapter` 导出 ControlledVerse。传相同构造参数，调用 resize(width,height,dpr)、frame(入场后毫秒数,是否减动)、pointer({phase,x,y,dx,dy})，坐标为容器 CSS 像素。按时间递增驱动。layers 提供只借用的 base/river、base/mask、rgba、base、base/wind、base/water 或 rgba/front（鱼荷先鱼后荷）；换景、换色、尺寸变化后重新取引用。受控实例仍挂载到指定容器，可用独立容器承载，禁止重复合成。无内部 RAF 或事件绑定，宿主负责时间与可见性。
+实验入口 `ink-verse/adapter` 导出 ControlledVerse。传相同构造参数，调用 resize(width,height,dpr)、frame(入场后毫秒数,是否减动)、pointer({phase,x,y,dx,dy})，坐标为容器 CSS 像素。按时间递增驱动。layers 提供只借用的 base/river、base/mask、rgba、base、base/wind、base/water、base/water/wind 或 rgba/front（鱼荷先鱼后荷）；换景、换色、尺寸变化后重新取引用。受控实例仍挂载到指定容器，可用独立容器承载，禁止重复合成。无内部 RAF 或事件绑定，宿主负责时间与可见性。
 
 ### 桃之夭夭
 
@@ -97,6 +97,7 @@ python scripts/peach.py
 python scripts/reed-geese.py
 python scripts/chrysanthemum-fence.py
 python scripts/dragonfly-lotus.py
+python scripts/dragonfly-perf.py
 python scripts/a3.py
 python scripts/perf.py
 node scripts/baseline.mjs

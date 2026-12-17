@@ -1,6 +1,7 @@
-import { cubic, noise, TAU } from '../../brushes/geometry.js';
+import { TAU } from '../../brushes/geometry.js';
 import { dot, drag, fill, line, path, pool, type Ctx, type Point, type Random } from '../peach/brush';
 import { stroke } from '../geese/ink';
+import { insect } from './body';
 import { curve, plate, type Paint } from './ink';
 
 function pod(c: Ctx, p: Paint, r: Random) {
@@ -71,71 +72,6 @@ function pod(c: Ctx, p: Paint, r: Random) {
     dot(c, x, y, 2.6 + 1.5 * r(), 1.4 + 0.67 * r(), p.green, 0.71, -0.18);
     dot(c, x - 0.4, y - 0.34, 2.6, 1.1, p.eye, 0.56, -0.22);
   }
-}
-
-function insect(c: Ctx, p: Paint, r: Random) {
-  // 六足分前中后三对。胫节朝莲盘收回，跗节贴着盘面落下。
-  const legs: Point[][] = [
-    [[-7, 7], [-15, 17], [-28, 23], [-32, 47], [-35, 50]],
-    [[2, 8], [0, 19], [-5, 31], [0, 34]],
-    [[10, 4], [20, 17], [29, 17], [36, 30], [41, 31]],
-    [[-3, 9], [-8, 20], [-19, 26], [-22, 44], [-26, 48]],
-    [[6, 8], [9, 16], [5, 29], [15, 32], [16, 39]],
-    [[12, 6], [15, 23], [26, 24], [31, 35], [34, 36]],
-  ];
-  for (const [i, leg] of legs.entries()) {
-    const alpha = i < 3 ? 0.63 : 0.92;
-    line(c, leg, i < 3 ? 1.2 : 1.58, p.ink, alpha);
-    line(c, leg.slice(0, 2), 2.45, p.ink, alpha);
-    for (const joint of leg.slice(1)) dot(c, ...joint, 1.3, 1.05, p.ink, alpha);
-    const [x, y] = leg.at(-1)!;
-    dot(c, x, y, 3.4, 1.3, p.eye, 0.43, -0.18);
-  }
-
-  // 腹部逐节收细，末节向下轻弯。
-  const tail = (t: number) => cubic([-13, 6], [-58, 14], [-139, 2], [-192, 33], t);
-  for (let i = 0; i < 10; i++) {
-    const [x, y] = tail(i / 10), [u, v] = tail((i + 1) / 10);
-    const len = Math.hypot(u - x, v - y);
-    const w = 4 - 0.29 * i + (i === 0 ? 1.2 : 0);
-    c.save();
-    c.translate(x, y);
-    c.rotate(Math.atan2(v - y, u - x));
-    path(c, [[-1, -w * 0.65], [len * 0.4, -w * 0.8], [len + 1, -w * 0.57],
-      [len + 1, w * 0.53], [len * 0.28, w], [0, w * 0.8]]);
-    fill(c, i > 7 ? p.wash : p.rust, 0.73);
-    line(c, [[0, w * 0.71], [len, w * 0.48]], 0.92, p.ink, 0.74);
-    drag(c, r, 1, -w * 0.38, len, 0, w, p.light, 0.68);
-    dot(c, len, 0, 1.6, w * 0.73, p.ink, 0.81);
-    dot(c, len - 2, 0, 0.8, w * 0.59, p.straw, 0.94);
-    c.restore();
-  }
-  line(c, [[-191, 32], [-197, 35]], 1, p.ink, 0.74);
-  line(c, [[-191, 32], [-195, 32]], 0.8, p.ink, 0.7);
-
-  // 胸背、颈节与两侧复眼。
-  for (const [x, y, w, h, turn] of [[-15, 5, 9, 6, -0.14], [-5, 1, 12, 10, 0.46],
-    [6, 1, 10, 11, -0.45], [15, -2, 6, 6, 0.23]]) {
-    dot(c, x, y, w, h, p.ink, 0.76, turn);
-    dot(c, x + 0.7, y + 0.8, w * 0.88, h * 0.93, p.wash, 0.95, turn);
-    pool(c, x, y + 1, w * 1.14, h, p.straw, 0.95);
-    dot(c, x, y - 3, w * 0.86, h * 0.24, p.light, 0.42, turn + 0.45);
-  }
-  for (let i = 0; i < 43; i++) {
-    const x = -14 + 27 * r(), y = 12 * (noise(i, 8, 12) - 0.5);
-    drag(c, r, x, y, 4, 5, 2, i % 3 ? p.ink : p.light, 0.44 * r());
-  }
-  dot(c, 23, -4, 10, 12, p.wash, 0.93);
-  dot(c, 25, -3, 9, 10, p.straw, 0.85);
-  dot(c, 31, -1, 4, 6, p.rust, 0.79);
-  for (const [x, y, w, h] of [[23, -12, 5, 3.4], [24, -3, 6, 7.8]]) {
-    dot(c, x, y, w + 1.2, h + 1.2, p.light, 0.48);
-    dot(c, x, y, w, h, p.eye, 0.98, -0.16);
-    pool(c, x + 1, y + 2, w, h, p.rust, 0.64);
-    dot(c, x - 1, y - 1.7, 1.33, 0.9, p.light, 0.82);
-  }
-  line(c, [[29, -10], [34, -15]], 0.91, p.ink, 0.69);
-  dot(c, 26, 7, 2.5, 1.7, p.ink, 0.9);
 }
 
 export function perch(p: Paint) {

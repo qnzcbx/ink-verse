@@ -1,4 +1,4 @@
-import { noise } from '../../brushes/geometry.js';
+import { noise, randomFor, TAU } from '../../brushes/geometry.js';
 import { dot, drag, fill, line, path, pool, type Ctx, type Point, type Random } from '../peach/brush';
 import { stroke } from '../geese/ink';
 import { curve, plate, type Paint } from './ink';
@@ -85,32 +85,50 @@ function panicle(c: Ctx, p: Paint, r: Random, x: number, y: number, w: number, h
 }
 
 export function reeds(p: Paint) {
-  return plate('rushes', [-10, -422, 630, 450], (c, r) => {
-    for (const [x, x1, y1, x2, y2, u, v, w, a] of [
-      [-64, 12, -348, 134, -431, 244, -365, 6, 0.58],
-      [-25, 31, -267, 76, -316, 160, -277, 14, 0.51],
-      [11, 74, -193, 188, -255, 327, -315, 5, 0.85],
-      [23, 51, -127, 181, -326, 378, -246, 9, 0.82],
-      [54, 82, -135, 165, -157, 304, -202, 11, 0.43],
-      [90, 172, -171, 322, -205, 388, -43, 14, 0.79],
-      [148, 284, -139, 466, -168, 576, -34, 12, 0.73],
-      [205, 258, -38, 337, -78, 424, -1, 9, 0.45],
-    ]) {
-      const axis = curve([x, -18], [x1, y1], [x2, y2], [u, v], 124);
-      const pigment = u === 327 ? p.straw : p.wash;
-      stroke(c, r, axis, t => 0.62 + 4.6 * (1 - t), pigment, a, 0.59);
-      stroke(c, r, axis, t => 0.3 + w * Math.exp(-(((t - 0.79) / 0.09) ** 2)), p.ink, a, 0.53);
-      for (let i = 0; i < 79; i++) {
-        const j = Math.floor(121 * r());
-        const [ax, ay] = axis[j], [bx, by] = axis[j + 3];
-        drag(c, r, ax, ay, bx - ax, by - ay, 2 + 3 * r(), pigment, a * 0.76);
-        if (j % 23 < 2) dot(c, ax, ay, r() * 4, r() * 3, p.ink, r() * a);
-      }
-      if (u === 327) {
-        panicle(c, p, r, ...axis[117], 209, 52);
-        panicle(c, p, r, ...axis[60], 129, 67);
-      }
+  // 沿用原画稿的随机序列，每根高苇连同穗子单独缓存。
+  const r = randomFor('pond:rushes');
+  const stalks = [
+    [-64, 12, -348, 134, -431, 244, -365, 6, 0.58],
+    [-25, 31, -267, 76, -316, 160, -277, 14, 0.51],
+    [11, 74, -193, 188, -255, 327, -315, 5, 0.85],
+    [23, 51, -127, 181, -326, 378, -246, 9, 0.82],
+    [54, 82, -135, 165, -157, 304, -202, 11, 0.43],
+    [90, 172, -171, 322, -205, 388, -43, 14, 0.79],
+    [148, 284, -139, 466, -168, 576, -34, 12, 0.73],
+    [205, 258, -38, 337, -78, 424, -1, 9, 0.45],
+  ];
+  function stalk(c: Ctx, [x, x1, y1, x2, y2, u, v, w, a]: number[]) {
+    const axis = curve([x, -18], [x1, y1], [x2, y2], [u, v], 124);
+    const pigment = u === 327 ? p.straw : p.wash;
+    stroke(c, r, axis, t => 0.62 + 4.6 * (1 - t), pigment, a, 0.59);
+    stroke(c, r, axis, t => 0.3 + w * Math.exp(-(((t - 0.79) / 0.09) ** 2)), p.ink, a, 0.53);
+    for (let i = 0; i < 79; i++) {
+      const j = Math.floor(121 * r());
+      const [ax, ay] = axis[j], [bx, by] = axis[j + 3];
+      drag(c, r, ax, ay, bx - ax, by - ay, 2 + 3 * r(), pigment, a * 0.76);
+      if (j % 23 < 2) dot(c, ax, ay, r() * 4, r() * 3, p.ink, r() * a);
     }
+    if (u === 327) {
+      panicle(c, p, r, ...axis[117], 209, 52);
+      panicle(c, p, r, ...axis[60], 129, 67);
+    }
+  }
+
+  const high = stalks.slice(0, 4).map((spec, i) => {
+    const h = [418, 320, 384, 300][i], w = [268, 185, 534, 402][i];
+    const paint = plate('rush' + i, [-10, -h, w, h], c => {
+      stalk(c, spec);
+      const fade = c.createLinearGradient(0, -110, 0, -38);
+      fade.addColorStop(0, '#000');
+      fade.addColorStop(1, '#0000');
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = fade;
+      c.fillRect(-10, -h, w, h);
+    });
+    return { root: spec[0], paint, angle: [0.0125, 0.0105, 0.009, 0.008][i] };
+  });
+  const low = plate('rushes', [-10, -422, 630, 450], c => {
+    for (const spec of stalks.slice(4)) stalk(c, spec);
     for (let i = 0; i < 42; i++) {
       const x = (r() ** 2 * 250) - 45, w = 43 + 112 * r(), h = (38 + r() ** 2 * 257) * (1 - x / 340);
       const pigment = i % 4 ? (i % 3 ? p.wash : p.ink) : p.straw;
@@ -134,4 +152,24 @@ export function reeds(p: Paint) {
     c.fillStyle = fade;
     c.fillRect(-10, -422, 630, 450);
   });
+
+  // 两阵缓风叠加，长短苇秆略有时差。底部短草不跟着摆动。
+  return (c: Ctx, x: number, y: number, scale: number, ms: number) => {
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+    c.globalAlpha = 0.84;
+    for (let i = 0; i < high.length; i++) {
+      const { root, paint, angle } = high[i];
+      const t = TAU * (ms - i * 185 * Math.min(1, ms / 1600));
+      const breeze = 0.74 * Math.sin(t / 8800) + 0.26 * Math.sin(t / 14400);
+      c.save();
+      c.translate(root, -18);
+      c.rotate(breeze * angle);
+      paint(c, -root, 18);
+      c.restore();
+    }
+    low(c, 0, 0);
+    c.restore();
+  };
 }
