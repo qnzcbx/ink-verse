@@ -11,6 +11,7 @@ export type Motif =
   | 'peach-blossom'
   | 'reed-geese'
   | 'chrysanthemum-fence'
+  | 'dragonfly-lotus'
   | 'mountain'
   | 'fish'
   | 'none'
@@ -58,6 +59,7 @@ export type Layers = Partial<
 export interface Scene {
   ready?: Promise<void>;
   ownReveal?: boolean;
+  restOnPause?: boolean;
   layers: Layers;
   resize?(view: View): void;
   frame(ms: number, still: boolean): void;

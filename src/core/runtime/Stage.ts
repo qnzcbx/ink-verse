@@ -33,6 +33,7 @@ const loaders = {
   'peach-blossom': () => import('../motifs/PeachBlossom'),
   'reed-geese': () => import('../motifs/ReedGeese'),
   'chrysanthemum-fence': () => import('../motifs/ChrysanthemumFence'),
+  'dragonfly-lotus': () => import('../motifs/DragonflyLotus'),
   mountain: () => import('../motifs/Mountain'),
   fish: loadFish,
 };
@@ -203,8 +204,9 @@ export class Stage {
   }
   protected draw(force = false) {
     if (!this.scene || this.mounted) return;
-    this.view!.still = this.still;
-    const ms = this.still ? 0 : this.age;
+    const still = this.still || (this.paused && !!this.scene.restOnPause);
+    this.view!.still = still;
+    const ms = still ? 0 : this.age;
     if (
       !force &&
       ms - this.last <
@@ -213,9 +215,9 @@ export class Stage {
       return;
     this.last = ms;
     this.root.style.opacity = String(
-      this.still || this.scene.ownReveal ? 1 : motifOpacity(ms / 1000),
+      still || this.scene.ownReveal ? 1 : motifOpacity(ms / 1000),
     );
-    this.scene.frame(ms, this.still);
+    this.scene.frame(ms, still);
   }
   protected input(e: Contact) {
     if (!this.scene || this.paused || this.disposed || this.mounted || !this.settings.interactive)
@@ -242,6 +244,7 @@ export class Stage {
   }
   pause() {
     this.paused = true;
+    if (this.scene?.restOnPause) this.draw(true);
     this.sync();
   }
   resume() {

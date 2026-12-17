@@ -14,6 +14,7 @@ export const motifs = Object.freeze(
     ['peach-blossom', '桃之夭夭'],
     ['reed-geese', '芦汀归雁'],
     ['chrysanthemum-fence', '东篱秋菊'],
+    ['dragonfly-lotus', '蜻蜓点水'],
   ].map(([id, name]) => Object.freeze({ id: id as import('./core/types').Motif, name })),
 );
 export { InkVerse } from './core/InkVerse';
