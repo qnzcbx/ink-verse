@@ -4,12 +4,12 @@ import { settle, sheet, type Ctx, type Point, type Random } from '../peach/brush
 export function palette(dark: boolean) {
   return dark ? {
     paper: '#171c1d', ink: '#c2b392', wash: '#948977', bark: '#756756', straw: '#b59b75',
-    leaf: '#878c78', sage: '#83958a', vein: '#cdc4a5', shade: '#333c39', mist: '#a19c90',
-    cream: '#c5b187', gold: '#c7934f', rust: '#956636', silk: '#e0c691', pollen: '#dbad5d',
+    leaf: '#959680', sage: '#83958a', vein: '#d3c6a1', shade: '#303d37', mist: '#a19c90',
+    cream: '#c5b18d', gold: '#cc9952', rust: '#824f25', silk: '#f6deb0', pollen: '#edc77d',
   } : {
     paper: '#f8f6f0', ink: '#3e3027', wash: '#826c58', bark: '#ad8d70', straw: '#bd945d',
-    leaf: '#68664d', sage: '#738074', vein: '#3c3828', shade: '#ded0ae', mist: '#786d62',
-    cream: '#efd19a', gold: '#e6a642', rust: '#a4651e', silk: '#fff4d4', pollen: '#895414',
+    leaf: '#706d53', sage: '#88866e', vein: '#383c2e', shade: '#e1cca1', mist: '#786d62',
+    cream: '#f2dbac', gold: '#e3ae56', rust: '#995e24', silk: '#fff6db', pollen: '#70421d',
   };
 }
 

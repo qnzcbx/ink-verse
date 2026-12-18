@@ -1,72 +1,118 @@
 import { cubic, randomFor } from '../../brushes/geometry.js';
-import { dot, fill, line, path, pool, type Ctx, type Point, type Random } from '../peach/brush';
+import { dot, drag, fill, line, path, pool, type Ctx, type Point, type Random } from '../peach/brush';
 import { stamp, type Curve, type Paint } from './ink';
 
-// 沿弯曲的瓣脊下笔。近梗处窄，翻卷时先铺宽再侧锋收圆，瓣边稍积色。
+// 以瓣脊为准分别铺出两侧。翻折处一侧先收笔，另一侧反包，露出颜色较重的瓣背。
 function petals(c: Ctx, p: Paint, r: Random, golden: boolean) {
+  const tint = golden ? p.gold : p.cream;
   return (curve: Curve, size: number, depth: number, turn = 0) => {
-    // 瓣尖处减小采样间距。笔势反折过急时在回锋前收笔，避免两侧交叉。
-    const axis = Array.from({ length: 25 }, (_, i) => cubic(...curve, 1 - (1 - i / 24) ** 1.36));
-    for (let i = 14; i < 24; i++) {
-      const [u, v] = axis[i], [a, b] = axis[i - 1], [d, e] = axis[i + 1];
-      if ((u - a) * (d - u) + (v - b) * (e - v) < 0) {
-        axis.length = i + 1;
-        break;
+    const axis: Point[] = [];
+    for (let i = 0; i <= 23; i++) {
+      const pt = cubic(...curve, 1 - (1 - i / 23) ** 1.34);
+      if (i > 12) {
+        const [x, y] = axis[i - 1], [u, v] = axis[i - 2];
+        // 极短的回锋留给瓣背补完，避免法线在拐点交叉。
+        if ((pt[0] - x) * (x - u) + (pt[1] - y) * (y - v) <= 0) break;
+      }
+      axis.push(pt);
+    }
+    // 偶有回钩，沿收笔的切线转回小半圈。短瓣只卷边，不再拉长。
+    const [ex, ey] = axis.at(-1)!, [bx, by] = axis.at(-3)!;
+    const reach = Math.hypot(ex - curve[0][0], ey - curve[0][1]);
+    if (turn > 0.43 && reach > 57 && r() < 0.57) {
+      const sign = (ex - bx) * (curve[0][1] - ey) > (ey - by) * (curve[0][0] - ex) ? 1 : -1;
+      let angle = Math.atan2(ey - by, ex - bx);
+      for (let j = 0; j < 5; j++) {
+        angle += sign * (0.24 + 0.16 * r());
+        const [x, y] = axis.at(-1)!;
+        axis.push([x + size * 0.15 * Math.cos(angle), y + size * 0.15 * Math.sin(angle)]);
       }
     }
-    const left: Point[] = [], right: Point[] = [], silk: Point[] = [];
-    const [x, y] = axis.at(-1)!;
-    const tint = golden ? p.gold : p.cream;
-    const g = c.createLinearGradient(...curve[0], x, y);
-    g.addColorStop(0, p.rust);
-    g.addColorStop(0.38, tint);
-    g.addColorStop(0.77, r() < 0.6 ? tint : p.silk);
-    g.addColorStop(1, tint);
-    for (const [i, [u, v]] of axis.entries()) {
-      const [a, b] = axis[Math.max(0, i - 1)], [d, e] = axis[Math.min(axis.length - 1, i + 1)];
-      const t = i / (axis.length - 1);
-      const w = size * (0.18 + 0.78 * Math.sin(t * 2.08)) * Math.sqrt(1 - t ** 14)
-        * (1 - turn * 0.53 * Math.exp(-((t - 0.76) ** 2) * 90)) / (Math.hypot(d - a, e - b) || 1);
-      const dx = (b - e) * w, dy = (d - a) * w;
-      if (i > 0 && t > 0.59 && (Math.hypot(u - a, v - b) < size * 0.036 ||
-        (i > 2 && Math.hypot(u - axis[i - 2][0], v - axis[i - 2][1]) < size * 0.062))) {
-        dot(c, u, v, size * 0.43, size * 0.34, tint, depth * 0.77, Math.atan2(e - b, d - a));
-        break;
-      }
-      left.push([u + dx * 0.54, v + dy * 0.54 + r() * 0.47]);
-      right.push([u - dx * 0.46, v - dy * 0.46 - r() * 0.34]);
-      silk.push([u + dx * 0.2, v + dy * 0.2]);
+    const end = axis.length - 1;
+    const twist = (r() < 0.5 ? -1 : 1) * turn;
+    const bend = 0.61 + 0.2 * r(), breadth = 0.87 + r() * 0.32;
+    const left: Point[] = [], right: Point[] = [];
+    for (let i = 0; i <= end; i++) {
+      const [x, y] = axis[i], [a, b] = axis[Math.max(0, i - 1)], [u, v] = axis[Math.min(end, i + 1)];
+      const t = i / end;
+      const roll = Math.exp(-((t - bend) ** 2) * 85);
+      const w = size * breadth * (0.2 + 0.8 * Math.sin(t * (2.07 + 0.49 * turn)))
+        * Math.sqrt(1 - t ** 6) / (Math.hypot(u - a, v - b) || 1);
+      const dx = (b - v) * w, dy = (u - a) * w;
+      const near = 0.54 - Math.max(twist, 0) * roll * 0.56;
+      const far = 0.46 + Math.min(twist, 0) * roll * 0.49;
+      left.push([x + dx * near, y + dy * near + r() * 0.45]);
+      right.push([x - dx * far, y - dy * far - r() * 0.4]);
     }
-    path(c, [...left, ...right.reverse()]);
-    fill(c, g, depth);
-    line(c, left, 0.45 + r() * 0.8, p.rust, 0.39 * depth);
-    line(c, right.slice(2, 18), 0.68, p.rust, depth * 0.36);
-    line(c, silk.slice(2, 21), size * 0.16, p.silk, depth * 0.48);
+    const front = twist > 0 ? left : right, back = twist > 0 ? right : left;
+    const fold = Math.round(end * bend);
+    const wash = (points: Point[], color: string, alpha: number) => {
+      path(c, points);
+      fill(c, color, depth * alpha);
+    };
+    const base = golden ? tint : r() < 0.56 ? p.silk : tint;
+    wash([...left, ...right.slice().reverse()], base, 0.95);
+    // 短瓣直接沿轮廓分染。长瓣再用裁切限制侧锋，避免笔毫穿出翻卷处。
+    const long = reach > 62;
+    if (long) {
+      c.save();
+      c.clip();
+    }
+    // 根部积赭，瓣腹用偏锋扫出薄色，留几段不勾边的纸白。
+    wash([...back.slice(0, fold), ...axis.slice(0, fold).reverse()], p.rust, 0.08 + 0.23 * r());
+    if (long) {
+      const [x, y] = axis[1], [u, v] = axis[fold];
+      drag(c, r, x, y, (u - x) * 0.72, (v - y) * 0.72, size * 0.61, p.rust, depth * 0.49);
+      const [a, b] = front[fold - 2];
+      drag(c, r, a, b, (x - a) * 0.6, (y - b) * 0.6, size * 0.42, p.silk, depth * 0.39);
+      pool(c, x, y, size * 1.27, size * 1.45, p.rust, depth * 0.57);
+    } else {
+      const root = 5 + Math.floor(r() * 6);
+      wash([...front.slice(0, root), ...back.slice(0, 4).reverse()], p.rust, 0.38);
+      wash([...front.slice(4, fold + 1), ...axis.slice(8, fold - 1).reverse()], p.silk, 0.13 + 0.25 * r());
+    }
     if (turn) {
-      const [u, v] = axis[Math.floor((axis.length - 1) * 0.84)];
-      dot(c, u, v, size * 0.48, size * 0.26, p.rust, turn * depth * 0.31, Math.atan2(y - v, x - u));
+      const lip = [...back.slice(fold - 1), ...front.slice(fold).reverse()];
+      wash(lip, r() < 0.48 ? p.rust : tint, turn * (0.1 + r() * 0.24));
+      if (long) {
+        const [m, n] = axis[end - 3], [tx, ty] = axis[end];
+        const angle = Math.atan2(ty - n, tx - m);
+        pool(c, m, n, size * 0.84, size * 0.56, p.rust, 0.37 * depth, angle);
+        if (r() < 0.5) drag(c, r, m, n, tx - m, ty - n, size * 0.41, p.silk, depth * 0.72);
+      }
     }
+    if (long) c.restore();
+    const first = Math.floor(r() * 6);
+    line(c, back.slice(first, fold + 2), 0.53 + r() * 0.86, p.rust, depth * (0.37 + r() * 0.38));
+    if (r() < 0.72) line(c, front.slice(fold - 1), 0.6 + r() * 0.7, p.rust, depth * turn * 0.74);
   };
 }
 
 function heart(c: Ctx, p: Paint, r: Random, x: number, y: number, radius: number) {
-  pool(c, x, y, radius, radius * 0.7, p.rust, 0.7);
-  for (let i = 0; i < 82; i++) {
+  pool(c, x, y, radius * 1.34, radius * 0.88, p.rust, 0.89);
+  for (let i = 0; i < 65; i++) {
     const a = i * 2.4, k = radius * Math.sqrt(r());
     const u = x + Math.cos(a) * k, v = y + Math.sin(a) * k * 0.53;
-    const top: Point = [u + 2 * Math.cos(a), v - 1 - r() * 6];
-    line(c, [[u, v + 2], top], 0.81, p.pollen, 0.57);
-    dot(c, ...top, 0.6 + 1.8 * r(), 0.7 + r() * 1.6, i % 3 ? p.pollen : p.gold, 0.4 + r() * 0.54, a);
+    const top: Point = [u + 3 * Math.cos(a), v - 2 - r() * 7];
+    line(c, [[u, v + 2], top], 1.05, p.rust, 0.72);
+    dot(c, ...top, 0.91 + 1.86 * r(), 1 + r() * 1.72, i % 3 ? p.pollen : p.gold, 0.42 + r() * 0.53, a);
+    if (i % 3) dot(c, top[0] - 0.6, top[1] - 1, 0.86, 1.23, p.cream, 0.67, a);
   }
 }
 
 function calyx(c: Ctx, p: Paint, r: Random, angle: number) {
   c.save();
   c.rotate(angle);
+  dot(c, 0, 2, 8, 9, p.leaf, 0.87);
   for (let i = -4; i <= 4; i++) {
-    const a = i * 0.4;
-    dot(c, 10 * Math.sin(a), 4 - 7 * Math.cos(a) + r() * 4, 1.8 + r() * 1.8, 6 + r() * 7,
-      i % 3 ? p.leaf : p.vein, 0.45 + 0.26 * r(), a);
+    const x = i * (3.6 + r()), y = -5 - 10 * r() + Math.abs(i);
+    const base: Point = [i * 0.47, 8 + 4 * r()];
+    c.beginPath();
+    c.moveTo(...base);
+    c.quadraticCurveTo(x * 0.7 - 7, 4, x, y);
+    c.quadraticCurveTo(x * 0.62 + 7, 3, ...base);
+    fill(c, i % 2 ? p.leaf : p.vein, 0.66 + r() * 0.25);
+    drag(c, r, ...base, x - base[0], y - base[1], 3.8, p.shade, 0.7);
   }
   c.restore();
 }
@@ -88,7 +134,7 @@ function openFringe(c: Ctx, p: Paint, r: Random) {
     [71, -15, 100, -14, 112, -50], [68, -15, 138, -40, 131, -81],
     [52, -13, 73, -68, 104, -64], [40, -17, 104, -19, 101, -41],
   ]) {
-    paint([[a * 0.26, -6], [a, b], [u, v], [x, y]], 8 + r() * 6, 0.5 + r() * 0.26, 0.7);
+    paint([[a * 0.26, -6], [a, b], [u, v], [x, y]], 8 + r() * 8, 0.55 + r() * 0.28, 0.26 + r() * 0.7);
   }
 }
 
@@ -97,44 +143,50 @@ function open(c: Ctx, p: Paint, r: Random) {
   for (const [x, y, hook] of [[-82, -62, -32], [-75, -26, -44], [-63, -91, -32],
     [-41, -66, -40], [-35, -83, -22], [-26, -48, -20], [6, -102, 53], [33, -70, 49],
     [65, -95, 43], [80, -42, 37], [70, -67, 25], [33, -56, 38]]) {
-    paint([[x * 0.21, -3], [x + hook, -23], [x + hook, y - 10], [x, y]], 9 + 5 * r(), 0.84, 1);
+    paint([[x * 0.21, -3], [x + hook, -23], [x + hook, y - 10], [x, y]], 10 + 7 * r(), 0.86, 0.84);
   }
-  calyx(c, p, r, -0.12);
-  for (let i = 0; i < 38; i++) {
-    const a = i * 2.4;
-    const x = Math.cos(a) * (23 + r() * 33) - 9, y = -55 + Math.sin(a) * 27 - r() * 12;
-    paint([[x * 0.28, -6], [x * 1.3, -14], [x * 1.27, y - 16], [x, y]],
-      8 + 9 * r(), 0.53 + 0.28 * r(), 0.72);
+  calyx(c, p, r, -0.32);
+  // 后排分簇探出，中排向心回扣。前瓣从两侧裹住花心的下缘。
+  for (const [x, y, drift] of [[-56, -59, -22], [-37, -71, -20], [-9, -78, 4],
+    [18, -77, 12], [46, -54, 21], [59, -44, 33]]) {
+    for (let j = 0; j < 5; j++) {
+      const u = x + 20 * r() - 10, v = y + 18 * r() - 9;
+      paint([[u * 0.22, -4], [u + drift, -22], [u + drift * r(), v - 22], [u, v]],
+        10 + 7 * r(), 0.66 + 0.27 * r(), 0.64 + r() * 0.34);
+    }
   }
-  for (let i = 0; i < 26; i++) {
-    const x = 67 * (r() - 0.5) - 5, y = -61 - r() * 17;
-    paint([[0, -27], [x + 3, -42], [x + 14 * Math.sign(x), y - 8], [x, y]], 6 + 6 * r(), 0.79, 1);
+  for (let i = 0; i < 19; i++) {
+    const x = 64 * (r() - 0.5) - 8, y = -58 - r() * 12;
+    paint([[-6, -31], [x + 3, -42], [x + 13 * Math.sign(x), y - 13], [x - 4, y]], 7 + 6 * r(), 0.86, 1);
   }
-  heart(c, p, r, -13, -52, 19);
-  for (let i = -8; i <= 8; i++) {
-    const x = i * 5 + r() * 7 - 7, side = Math.sign(i);
-    const y = -41 - 12 * Math.abs(i / 8) + 8 * r();
-    paint([[i * 1.8, -1], [x * 1.4, -7], [x + side * 19, y - 12], [x - 8, y]],
-      10 + 6 * r(), 0.63 + r() * 0.28, 0.4);
+  heart(c, p, r, -13, -49, 18);
+  for (const i of [-6, 6, -5, -4, 5, 4, -3, 3, 2, -2, -1, 1, 0]) {
+    const x = i * 6.2 - 6 + 7 * r(), y = -38 - 13 * Math.abs(i / 6) + 12 * r();
+    const side = Math.sign(i);
+    paint([[i * 2.8, -1], [x * 1.48, -7], [x + side * (10 + 16 * r()), y - 13], [x - 10 * r(), y]],
+      12 + 7 * r(), 0.77 + r() * 0.22, 0.26 + r() * 0.51);
   }
 }
 
-// 侧花的花心只露一线，前排长瓣自花托上包，后排从两侧向外散开。
-function profile(c: Ctx, p: Paint, r: Random) {
+// 盛开的浅菊向外挑，篱上的小花收成半盏，花心只露一线。
+function profile(c: Ctx, p: Paint, r: Random, half = false) {
   const paint = petals(c, p, r, false);
-  for (let i = 0; i < 17; i++) {
-    const side = i % 2 ? -1 : 1, x = side * (47 + r() * 44), y = -64 + r() * 92;
-    paint([[0, -4], [x * 0.56, -7 + r() * 8], [x * 1.12, y + 35], [x, y]], 6 + r() * 5, 0.46 + r() * 0.34, 0.83);
+  for (const [dx, dy] of [[-79, -32], [67, -58], [-94, -5], [54, -31], [-76, 8],
+    [84, -21], [78, 12], [-62, 22], [-44, -50], [53, 9], [-62, -25], [64, -12]]) {
+    const x = dx * (half ? 0.83 : 1), y = dy + r() * 9 - (half ? 8 : 0);
+    paint([[0, -4], [x * 0.62, -6 + r() * 12], [x * 1.15, y + 24], [x, y]],
+      7 + r() * 7, 0.5 + r() * 0.37, 0.27 + r() * 0.7);
   }
-  for (let i = 0; i < 14; i++) {
-    const x = (r() - 0.5) * 89, y = -46 - 17 * r();
-    paint([[0, -3], [x, -11], [x * 1.54, y - 13], [x, y]], 9 + 5 * r(), 0.54, 1);
+  for (let i = 0; i < 19; i++) {
+    const x = (r() - 0.5) * (half ? 77 : 97), y = -38 - 24 * r();
+    paint([[0, -3], [x, -11], [x * 1.56, y - 16], [x - 3, y]], 9 + 6 * r(), 0.73, 0.84);
   }
-  heart(c, p, r, -6, -46, 16);
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 5;
-    paint([[x * 0.21, 1], [x * 1.7, -11], [x * 1.35, -54], [x - 4, -38 - r() * 8]],
-      8 + r() * 6, 0.61, 0.6);
+  heart(c, p, r, -6, -43, 14);
+  for (const i of [6, -6, -5, 5, 4, -4, -3, 3, -2, 2, 1, -1, 0]) {
+    const x = i * 5 + r() * 6;
+    paint([[x * 0.24, 1], [x * 1.65, -9], [x * (1.16 + r() * 0.6), -45 - 13 * r()],
+      [x * 0.92 - 10 * r(), -29 - r() * 12 - (half ? 6 : 0)]],
+      9 + r() * 7, 0.74 + 0.2 * r(), 0.23 + r() * 0.55);
   }
   calyx(c, p, r, -0.15);
 }
@@ -168,14 +220,17 @@ function hanging(c: Ctx, p: Paint, r: Random) {
 
 function bud(c: Ctx, p: Paint, r: Random) {
   const paint = petals(c, p, r, false);
-  for (let i = -4; i <= 4; i++) {
+  dot(c, 0, -13, 17, 15, p.cream, 0.91);
+  for (const i of [4, -4, -3, 3, -2, 2, -1, 1, 0]) {
     const x = i * 4;
-    paint([[0, 0], [x * 1.7, -5], [x, -37], [x * 0.4, -26 - 5 * r()]], 10, 0.81);
+    paint([[0, 0], [x * 1.74, -6], [x + 3, -39], [x * 0.45 - 3, -24 - 7 * r()]], 9 + r() * 4, 0.87, 0.66);
   }
   calyx(c, p, r, 0);
   for (const s of [-1, 1]) {
-    dot(c, s * 15, -9, 4, 12, p.leaf, 0.8, s * 0.66);
-    dot(c, s * 10, -3, 5, 10, p.vein, 0.45, s * 0.87);
+    const edge: Point[] = [[s * 3, 3], [s * 13, -3], [s * 19, -11], [s * 18, -21]];
+    path(c, [...edge, [s * 12, -13], [s * 9, -6]]);
+    fill(c, p.leaf, 0.94);
+    line(c, edge, 1.6, p.vein, 0.73);
   }
 }
 
@@ -194,6 +249,7 @@ export function flowers(p: Paint) {
   return {
     main: bloom('gold', [-202, -147, 404, 273], openFringe, open),
     pale: stamp('ivory', [-120, -100, 240, 170], (c, r) => profile(c, p, r)),
+    half: stamp('half-open', [-120, -100, 240, 170], (c, r) => profile(c, p, r, true), 1.5),
     hanging: bloom('pendant', [-122, -63, 161, 179], hangingFringe, hanging),
     bud: stamp('bud', [-33, -49, 66, 76], (c, r) => bud(c, p, r)),
   };
