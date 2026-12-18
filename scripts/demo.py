@@ -6,7 +6,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1] / 'dist-demo'
-motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane forest-deer peach-blossom reed-geese chrysanthemum-fence dragonfly-lotus snow-home orchid plum'.split()
+motifs = 'boat mountain bamboo fish lotus-rain lotus-fish horse shrimp pine-crane forest-deer peach-blossom reed-geese chrysanthemum-fence dragonfly-lotus snow-home orchid butterfly plum'.split()
 errors = []
 loaded = set()
 
@@ -48,7 +48,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, dir
             page.wait_for_url(base + path)
             page.wait_for_load_state('networkidle')
             assert page.locator('option').count() == len(motifs)
-            for key, label in [('lotus-rain', '菡萏微雨'), ('bamboo', '疏竹曳影'), ('orchid', '幽兰听风'), ('pine-crane', '松鹤栖云'), ('forest-deer', '鹿隐幽林'), ('peach-blossom', '桃之夭夭'), ('chrysanthemum-fence', '东篱秋菊')]:
+            for key, label in [('lotus-rain', '菡萏微雨'), ('bamboo', '疏竹曳影'), ('orchid', '幽兰听风'), ('butterfly', '蝶入花间'), ('pine-crane', '松鹤栖云'), ('forest-deer', '鹿隐幽林'), ('peach-blossom', '桃之夭夭'), ('chrysanthemum-fence', '东篱秋菊')]:
                 expect(page.locator(f'option[value="{key}"]')).to_have_text(label)
             for name in motifs:
                 page.get_by_role('combobox', name='意象').select_option(name)

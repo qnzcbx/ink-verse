@@ -14,6 +14,7 @@ export type Motif =
   | 'dragonfly-lotus'
   | 'snow-home'
   | 'orchid'
+  | 'butterfly'
   | 'mountain'
   | 'fish'
   | 'none'

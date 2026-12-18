@@ -104,7 +104,8 @@ with sync_playwright() as p:
    return await acquire('day',new AbortController().signal)==='fresh'&&calls.length===2
  }""")
  t.set_viewport_size(dict(width=1440,height=900))
- assert t.locator('nav option').count()==17
+ assert t.locator('nav option').count()==18
+ assert t.locator('nav option[value="butterfly"]').inner_text()=='蝶入花间'
  assert t.locator('nav option[value="orchid"]').inner_text()=='幽兰听风'
  assert t.locator('nav option[value="snow-home"]').inner_text()=='雪夜归庐'
  assert t.locator('nav option[value="dragonfly-lotus"]').inner_text()=='蜻蜓点水'

@@ -54,6 +54,7 @@ function submit() {
           deer: motif === 'forest-deer',
           peach: motif === 'peach-blossom',
             orchid: motif === 'orchid',
+            butterfly: motif === 'butterfly',
           mountain: motif === 'mountain',
         }"
       >
@@ -277,5 +278,12 @@ section.orchid {
 }
 @media (max-height: 510px) and (orientation: landscape) {
   section.orchid { top: min(36%, 46% - 50px); width: min(520px, 56%); }
+}
+section.butterfly { top: min(35%, 44% - 74px); }
+@media (orientation: portrait) {
+  section.butterfly { top: 35%; }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  section.butterfly { left: 35%; top: 41%; width: min(48%, 460px); }
 }
 </style>
