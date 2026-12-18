@@ -13,6 +13,7 @@ export type Motif =
   | 'chrysanthemum-fence'
   | 'dragonfly-lotus'
   | 'snow-home'
+  | 'orchid'
   | 'mountain'
   | 'fish'
   | 'none'

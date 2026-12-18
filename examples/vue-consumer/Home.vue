@@ -53,6 +53,7 @@ function submit() {
           pine: motif === 'pine-crane' || motif === 'forest-deer',
           deer: motif === 'forest-deer',
           peach: motif === 'peach-blossom',
+            orchid: motif === 'orchid',
           mountain: motif === 'mountain',
         }"
       >
@@ -270,5 +271,11 @@ nav.veil {
 }
 @media (max-height: 510px) and (orientation: landscape) {
   section.peach { top: 46%; width: min(520px, 57%); }
+}
+section.orchid {
+  top: 36%;
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  section.orchid { top: min(36%, 46% - 50px); width: min(520px, 56%); }
 }
 </style>
